@@ -5,6 +5,7 @@ import { Navbar, WORKSPACE_TABS, WorkspaceTab } from "@/components/Navbar";
 import { NothingWorkspaceHero } from "@/components/NothingIdentity";
 import { TranslationWorkspace } from "@/components/TranslationWorkspace";
 import { PptxTranslator } from "@/components/PptxTranslator";
+import { PptxCompressor } from "@/components/PptxCompressor";
 import { XlsxTranslator } from "@/components/XlsxTranslator";
 import { DocumentManager } from "@/components/DocumentManager";
 import { GlossaryReview } from "@/components/GlossaryReview";
@@ -43,7 +44,7 @@ export default function Home() {
     <main id="workspace-main" className="n-main" tabIndex={-1}>
       {activeTab === "translate" && <NothingWorkspaceHero />}
       <section className="n-workspace-tools" aria-label="Công cụ làm việc">
-        <div className="n-section-topline"><p className="n-eyebrow">01 / KHÔNG GIAN LÀM VIỆC</p><span className="n-engine-indicator"><i />{providerName}</span></div>
+        <div className="n-section-topline"><p className="n-eyebrow">01 / KHÔNG GIAN LÀM VIỆC</p><span className="n-engine-indicator"><i />{activeTab === "compress" ? "NÉN PPTX / TỐI ƯU ẢNH" : providerName}</span></div>
         <div className="n-tool-tabs" role="tablist" aria-label="Chọn công cụ" onKeyDown={(event) => {
           if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
           const tabs = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
@@ -58,6 +59,7 @@ export default function Home() {
       </section>
       {toolPanel("translate", <TranslationWorkspace />)}
       {toolPanel("pptx", <PptxTranslator />)}
+      {toolPanel("compress", <PptxCompressor />)}
       {toolPanel("xlsx", <XlsxTranslator />)}
       {toolPanel("documents", <DocumentManager onNavigateToGlossary={() => switchTab("glossary")} />)}
       {toolPanel("glossary", <GlossaryReview currentUserRole={currentUserRole} />)}

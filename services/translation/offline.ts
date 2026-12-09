@@ -249,6 +249,10 @@ export class AirGappedTranslationProvider implements TranslationProvider {
       .replace(
         /\b(\d+(?:[.,]\d+)?)\s*mũi\s*\/\s*inch\b/giu,
         "SPI $1 stitches/inch"
+      )
+      .replace(
+        /\b(\d+)\s*mũi\b/giu,
+        "$1 stitches"
       );
 
 

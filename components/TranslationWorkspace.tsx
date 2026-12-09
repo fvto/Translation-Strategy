@@ -779,12 +779,23 @@ function applySmartTerminologyFix(
                 </span>
               )}
               {providerUsed && (
-                <span className="text-[10px] font-mono text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 px-2.5 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800 font-semibold">
-                  {providerUsed}
+                <span className={`text-[10px] font-mono px-2.5 py-0.5 rounded-full border font-semibold ${
+                  /fallback|dự phòng|offline/i.test(providerUsed)
+                    ? "text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/70 border-amber-300 dark:border-amber-700"
+                    : "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/70 border-emerald-200 dark:border-emerald-800"
+                }`}>
+                  {/fallback|dự phòng|offline/i.test(providerUsed) ? `⚠ ${providerUsed}` : providerUsed}
                 </span>
               )}
             </div>
           </div>
+
+          {providerUsed && /fallback|dự phòng|offline/i.test(providerUsed) && (
+            <div className="px-4 py-2 bg-amber-50 dark:bg-amber-950/50 border-b border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <span>Gemini tạm thời không phản hồi — đang hiển thị bản dịch dự phòng ({providerUsed}). Bạn nên kiểm tra lại trước khi sử dụng.</span>
+            </div>
+          )}
 
           <textarea
             value={translatedText}

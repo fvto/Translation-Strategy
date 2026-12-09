@@ -23,7 +23,7 @@ export class GeminiRateLimiter {
       process.argv?.some((a) => a.includes("test")) ||
       process.env.npm_lifecycle_event === "test")
       ? 0
-      : 6200;
+      : 4500;
 
   /**
    * Safety threshold limit: 12-13 RPM (default: 12 RPM).

@@ -66,6 +66,22 @@ Backend theo dõi nhóm model riêng cho từng ngôn ngữ, rồi ghép theo m�
 
 Khi người dùng chủ động chọn đoạn EN đang có cảnh báo và backend tìm được nguồn VI tương ứng, lượt sửa sử dụng nguồn VI để thay đúng đoạn EN đó, kể cả ở chế độ song ngữ; không chèn thêm bản EN trùng hoặc thay đổi đoạn VI ngoài phạm vi chọn. Bản dịch AI mới có lỗi nhận diện được sẽ được thử sửa thêm một lượt có giới hạn. Lỗi vẫn còn làm hậu kiểm trả cảnh báo; tải trực tiếp có header `X-Translation-Quality-Issue-Count`. Mẫu đã duyệt và sửa tay không bị ép viết lại chỉ để đổi văn phong.
 
+## Nén PPTX
+
+Mở tab **Nén PPTX** trên thanh công cụ hoặc chọn **Nén PowerPoint** trong menu. Chọn/kéo thả một file, chọn mức nén, bấm **Nén file PPTX**, xem dung lượng trước/sau và **Tải PPTX xuống**. Không cần dịch hoặc mở Smart Audit. Có thể hủy, bỏ file hoặc chọn file mới; kết quả cũ không ghi đè file vừa chọn.
+
+- **Giữ chất lượng gốc:** đóng gói ZIP ở mức DEFLATE 9, giữ nguyên mọi thành phần. Mức giảm thường ít với ảnh/video đã nén sẵn.
+- **Cân bằng (mặc định trên giao diện):** thu nhỏ ảnh JPEG/PNG quá lớn đến cạnh dài tối đa 1920 px, JPEG chất lượng 88 và giữ lấy mẫu màu 4:4:4. Ảnh PNG không trong suốt có thể được đổi sang JPEG nếu giảm đáng kể dung lượng. Gộp ảnh trùng hoàn toàn dữ liệu và cập nhật liên kết/khai báo loại nội dung.
+- **Nén mạnh:** cùng cơ chế với cạnh dài tối đa 1280 px, JPEG chất lượng 76. Ảnh có thể kém nét hơn khi phóng lớn.
+
+Hai mức tối ưu ảnh có thể giảm chất lượng hình; cần kiểm tra ảnh chi tiết/chữ trong ảnh trước khi dùng cho sản xuất hoặc in. Không đổi chữ, bố cục slide, video, ghi chú hay file nhúng. PNG có vùng trong suốt thực sự giữ định dạng PNG; ảnh động, định dạng không hỗ trợ, ảnh lỗi hoặc ảnh vượt giới hạn xử lý giữ nguyên. Chỉ gộp/đổi ảnh có liên kết ảnh hợp lệ; tài nguyên không rõ nơi sử dụng được giữ nguyên. File có chữ ký số chỉ đóng gói lại để giữ nguyên các thành phần đã ký.
+
+Ảnh chỉ được xử lý trong bộ nhớ của máy chủ ứng dụng, không xuất thành file ảnh riêng hoặc gửi sang dịch vụ ngoài. Nếu kết quả không nhỏ hơn, trả nguyên file đầu vào. Không cam kết một tỷ lệ giảm dung lượng. Tự nén khi tải bản dịch/xuất lại/Smart Audit vẫn dùng chế độ giữ chất lượng gốc, không tự giảm độ nét ảnh.
+
+API độc lập: `POST /api/documents/compress-pptx`, `multipart/form-data`, trường `file` và `mode` là `lossless`, `balanced` hoặc `compact`. API mặc định `lossless` để giữ tương thích. Phản hồi là PPTX cùng các header `X-Pptx-Original-Bytes`, `X-Pptx-Compressed-Bytes`, `X-Pptx-Saved-Bytes`, `X-Pptx-Saved-Percent`, `X-Pptx-Compression`, `X-Pptx-Mode`, số ảnh tối ưu/gộp/giữ nguyên, và cờ chữ ký. Giao diện hiển thị các số đếm thực tế của bản trả về.
+
+Giới hạn đầu vào 200 MiB, tổng thành phần sau giải nén 512 MiB, tối đa 20.000 thành phần. Ảnh xử lý riêng tối đa 32 MiB/40 triệu pixel; vượt giới hạn ảnh thì giữ ảnh gốc. ZIP không phải PPTX hoặc mode sai trả 400; vượt giới hạn gói trả 413. Bản tải cũ không tối ưu được vẫn tải nguyên trạng kèm `skipped`.
+
 ## Kiểm thử
 
 - `npm run typecheck`: kiểm tra TypeScript.

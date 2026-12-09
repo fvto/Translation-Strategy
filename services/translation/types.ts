@@ -7,6 +7,7 @@ export interface TranslationRequest {
   targetLanguage: string;
   approvedTerminology: TerminologyEntry[];
   context?: string;
+  neighborContext?: string;
   internalExamples?: import("./internal-sop").InternalSopExample[];
 }
 
@@ -49,6 +50,8 @@ export interface TranslationResponse {
 export interface BatchTranslationItem {
   id: string;
   sourceText: string;
+  neighborContext?: string;
+  sourceHint?: string;
 }
 
 export interface BatchTranslationRequest {

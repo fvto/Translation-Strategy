@@ -16,6 +16,7 @@ import { enforceTerminologyCompliance } from "../terminology/enforcer";
 import { TerminologyEntry } from "../database/types";
 import { AirGappedTranslationProvider } from "./offline";
 import { verifyConciseness, extractEntities, isConciseModeEligible } from "./concise-sop";
+import { inspectVietnameseSource } from "./vi-source-inspector";
 
 export class AntigravityAuthRequiredError extends Error {
   readonly code = "ANTIGRAVITY_AUTH_REQUIRED";
@@ -380,10 +381,20 @@ Return ONLY a JSON object with this exact format:
 
     const glossaryGuide = mandatoryTerminologyPrompt(request.items.map(item => item.sourceText), request.approvedTerminology || []);
 
-    const promptItems = request.items.map((it) => ({
-      id: it.id,
-      sourceText: it.sourceText,
-    }));
+    const promptItems = request.items.map((it) => {
+      const itemObj: Record<string, string> = {
+        id: it.id,
+        sourceText: it.sourceText,
+      };
+      if (request.sourceLanguage.toLowerCase().startsWith("vi")) {
+        const hint = it.sourceHint || inspectVietnameseSource(it.sourceText).translationHint;
+        if (hint) itemObj.sourceHint = hint;
+      }
+      if (it.neighborContext) {
+        itemObj.rowContext = it.neighborContext;
+      }
+      return itemObj;
+    });
 
     const batchPrompt = `You are a professional athletic footwear manufacturing quality assurance translator for Ching Luh / Nike production manuals (IPQC/ISQ).
 Translate each item accurately from ${request.sourceLanguage.toUpperCase()} to ${request.targetLanguage.toUpperCase()}.
@@ -395,6 +406,7 @@ Key domain translation guidelines:
 - Processes & Defects: "lập thể nổi đều" -> "consistent deboss / 3D emboss", "độ bo mũi" -> "toe curve", "mũi/gót thẳng hàng" -> "toe/heel alignment", "cách biên" -> "margin", "cách kim" -> "stitch spacing / SPI", "vô phom" -> "lasting", "định hình lạnh" -> "cold molding / cold shaping", "dập bằng" -> "hammering flat", "phun keo và dán mos" / "phun keo và dán mút" -> "*Spray cement and attach cement foam", "dán mos" / "dán mút" -> "attach cement foam" (always use "attach", NEVER "apply" or typo "aplly"), "lộn chân" -> "swapped feet".
 - Grammatical Noun-Phrase Ordering for Inspection Criteria / CTQ: In footwear inspection headings, attributes like "Hình dạng [bộ vị]" MUST be translated with English noun adjunct ordering "[Component] shape" (e.g. "Hình dạng mũi" -> "Tip shape" / "Toe shape", NEVER "Shape tip"; "Hình dạng gót" -> "Heel shape"; "Hình dạng vòng cổ" -> "Collar shape").
 - Lean Technical Phrasing (Nike Technical SOP Style): Keep inspection actions direct, concise, and telegraphic. Use active imperative verbs ("Trim excess outsole material...", "Hammer and flatten vamp wrinkles..."). Strip conversational filler clauses like "The operator uses scissors to...", "The operator must use a hammer to...". Standard acceptance clauses must be concise: "Standard: Hole margin deviation <= 0.5mm per updated QA manual."
+- Source Error Recovery & Intent-First Translation: Vietnamese shop-floor input often has typos (e.g. "phản được" -> "phải được", "chấp nhập" -> "chấp nhận"), missing commas/connectors, or passive-omitted factory shorthand. Infer the intended QA requirement using any provided "rowContext" or "sourceHint" (do NOT translate rowContext/sourceHint themselves), and translate naturally instead of word-by-word. Specifically, "vùng da loại bỏ" / "vùng loại bỏ" / "hàng loại bỏ" / "liệu loại bỏ" mean already-rejected/marked-out items ("rejected leather areas" / "rejected areas" / "rejected units" / "rejected material") — NEVER translate literally as "areas to remove" or "goods to remove". Translate "công nhân chặt" as "cutting operator".
 - Preserve all dimensions, temperatures, fractions, acronyms, and codes.
 Return strictly a valid JSON array of objects with keys "id" and "translatedText":
 Input:

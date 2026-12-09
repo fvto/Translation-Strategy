@@ -34,6 +34,17 @@ export function isSafeTerminologyEntry(entry: TerminologyEntry): boolean {
     return false;
   }
 
+  // Reject ambiguous bare single-word footwear conflicts in VI->EN:
+  // Standalone "chặt" means die-cutting in footwear SOPs, NEVER "tightly" (use "giữ chặt"/"chặt chẽ").
+  if (
+    entry.sourceLanguage === "vi" &&
+    entry.targetLanguage === "en" &&
+    source.toLowerCase() === "chặt" &&
+    /^tight(?:ly)?$/i.test(target)
+  ) {
+    return false;
+  }
+
   // Reject malformed fragments with leading/trailing slashes or ellipsis (e.g. '/may', '...off position')
   if (/^[/\\]|[/\\]$/.test(source) || /^[/\\]|[/\\]$/.test(target)) return false;
   if (/^\.{2,}/.test(source) || /^\.{2,}/.test(target)) return false;

@@ -23,6 +23,7 @@ import { paragraphText, PPTX_PARAGRAPH_PATTERN, replaceParagraphTranslation } fr
 import { orderedSlidePaths, readIsqSlidePairs, readExplicitIsqSlidePairs, duplicateViReferenceSlides, ISQ_PAIRS_PART, parseSlideRange } from "./pptx-slide-order";
 import { detectUnmappedTerminology, UnmappedTermItem } from "../terminology/unmapped-detector";
 import { polishSopText } from "../translation/sop-polisher";
+import { buildNeighborContextMap, inspectVietnameseSource } from "../translation/vi-source-inspector";
 import { isVietnameseText, isSemanticBilingualPair } from "../translation/vietnamese-detector";
 import { AirGappedTranslationProvider } from "../translation/offline";
 import { mapAndBuildParagraphRuns } from "../translation/color-mapper";
@@ -91,6 +92,7 @@ export interface PptxTranslationResult {
   conflicts?: DocumentTMConflict[];
   auditReport?: SmartAuditReport;
   aiStudioMetrics?: AiStudioMetrics;
+  fallbackNotice?: string;
   postFlight?: Omit<PostFlightAuditReport, "auditedBuffer">;
 }
 
@@ -537,9 +539,10 @@ export class PptxTranslatorService {
       selectedSlideIndices?: number[];
       slideRange?: string;
       customTranslations?: Record<string, string>;
+      customSourceFixes?: Record<string, string>;
       customFontSizes?: Record<string, number>;
-      viRefAction?: "duplicate" | "overwrite" | "bilingual";
-      slideViHandling?: Record<number, "duplicate" | "overwrite" | "bilingual">;
+      viRefAction?: "duplicate" | "overwrite" | "bilingual" | "keep";
+      slideViHandling?: Record<number, "duplicate" | "overwrite" | "bilingual" | "keep">;
       autoSplitTables?: boolean;
     }
   ): Promise<PptxTranslationResult> {
@@ -917,6 +920,23 @@ export class PptxTranslatorService {
       }
     }
 
+    const sourceFixOnlyIds = new Set<string>();
+    if (options?.customSourceFixes) {
+      const explicitSelectedIds = new Set(options.selectedUnitIds || []);
+      for (const [fixId, fixText] of Object.entries(options.customSourceFixes)) {
+        if (typeof fixText === "string" && fixText.trim()) {
+          modifiedParagraphIds.add(fixId);
+          if (
+            options?.translateMissingOnly &&
+            options?.customTranslations?.[fixId] === undefined &&
+            (options.selectedUnitIds !== undefined && !explicitSelectedIds.has(fixId))
+          ) {
+            sourceFixOnlyIds.add(fixId);
+          }
+        }
+      }
+    }
+
     let auditReport: SmartAuditReport | undefined;
     const qualityRepairSources = new Map<string, string>();
 
@@ -945,12 +965,22 @@ export class PptxTranslatorService {
       const missingIdSet = new Set(selected.map((u) => u.id));
 
       // Exact IDs preserve the scope shown in the review. Never fan out by canonical text.
-      for (const u of selected) modifiedParagraphIds.add(u.id);
+      for (const u of selected) {
+        modifiedParagraphIds.add(u.id);
+        sourceFixOnlyIds.delete(u.id);
+      }
+      if (options?.customSourceFixes && options.selectedUnitIds === undefined) {
+        for (const fixId of Object.keys(options.customSourceFixes)) {
+          if (!missingIdSet.has(fixId) && options?.customTranslations?.[fixId] === undefined) {
+            sourceFixOnlyIds.add(fixId);
+          }
+        }
+      }
       for (const u of selected.filter((u) => {
         if (options?.customTranslations?.[u.id]) return false; // PRESERVE approved/custom translations!
         return qualityRepairSources.has(u.id) || u.status === "TRANSLATION_CONFLICT" || u.glossaryMismatches !== undefined || (allowedIds && mode === "replace_en");
       })) translationMap.delete(u.id);
-      for(const u of selected) if(u.existingTranslation && targetLanguage === "en" && !hasViDiacritics(u.existingTranslation) && !/\bcheck\s+with\b/i.test(u.existingTranslation) && !u.qualityIssues?.some(i => i.type === "check_if_required") && (mode === "ipqc_bilingual" || mode === "isq_duplicate"))translationMap.set(u.id,u.existingTranslation);
+      for(const u of selected) if(u.existingTranslation && targetLanguage === "en" && !hasViDiacritics(u.existingTranslation) && !/\bcheck\s+with\b/i.test(u.existingTranslation) && !u.qualityIssues?.some(i => i.type === "check_if_required" || i.type === "literal_mistranslation") && (mode === "ipqc_bilingual" || mode === "isq_duplicate"))translationMap.set(u.id,u.existingTranslation);
       const queuedIds=new Set(allItemsToTranslate.map(item=>item.id));
       for(const u of selected){
         // An orphan English defect has no recoverable VI source. Never ask AI
@@ -988,7 +1018,49 @@ export class PptxTranslatorService {
     }
 
     let latestAiStudioMetrics: AiStudioMetrics | undefined = undefined;
-    const itemsPendingTranslation = uniqueToTranslate.filter((it) => !translationMap.has(it.id));
+    const fallbackEvents: string[] = [];
+    let blockedOfflineCount = 0;
+
+    // Layer 2: Build compact sibling context (same cell & same table row) for every unit
+    // so factory shorthand like "vùng da loại bỏ" resolves cleanly against neighboring steps.
+    const neighborContextMap = buildNeighborContextMap(
+      auditReport?.units?.length
+        ? auditReport.units.map((u) => ({
+            id: u.id,
+            sourceText: u.sourceText,
+            slideIndex: u.location.slideIndex,
+            containerId: u.location.containerId,
+            tableId: u.location.tableId,
+            rowNumber: u.location.rowNumber,
+            colNumber: u.location.colNumber,
+            isTable: u.location.isTable,
+          }))
+        : slides.flatMap((s) =>
+            s.paragraphs.map((p) => ({
+              id: p.id,
+              sourceText: p.originalText,
+              slideIndex: s.slideIndex,
+              containerId: `s${s.slideIndex}_sh${p.shapeIndex}`,
+            }))
+          )
+    );
+
+    const enrichBatchItem = (it: { id: string; sourceText: string }) => {
+      const neighborContext = neighborContextMap.get(it.id);
+      const sourceHint =
+        sourceLanguage.toLowerCase().startsWith("vi")
+          ? inspectVietnameseSource(it.sourceText).translationHint
+          : undefined;
+      return {
+        ...it,
+        ...(neighborContext ? { neighborContext } : {}),
+        ...(sourceHint ? { sourceHint } : {}),
+      };
+    };
+
+    const itemsPendingTranslation = uniqueToTranslate
+      .filter((it) => !translationMap.has(it.id))
+      .map(enrichBatchItem);
 
     // Progress 2: Crawling complete
     options?.onProgress?.({
@@ -1095,16 +1167,10 @@ export class PptxTranslatorService {
           message: `Đang dịch gói ${currentBatch}/${totalBatches} (${chunk.length} đoạn văn) với ${activeProvider.name}...`,
         });
 
-        // Pacing: Ensure safe delay between consecutive requests to stay strictly below Google's RPM limit
-        if (batchIndex > 0 && activeProvider.name.toLowerCase().includes("gemini")) {
-          const gemini = activeProvider as any;
-          const currentModel = (gemini.getModel?.() || "").toLowerCase();
-          const isLiteModel = currentModel.includes("lite") || currentModel === "";
-          // Flash-lite has 15 RPM limit -> 6200ms delay = ~9.7 RPM (stable at 9-10 RPM, safely below 12-13 RPM threshold)
-          // Standard Flash has 5 RPM limit -> 13000ms delay = ~4.6 RPM (safe)
-          const pacingMs = hadRecentTransientError
-            ? (isLiteModel ? 8500 : 15000)
-            : (isLiteModel ? 6200 : 13000);
+        // Pacing is handled centrally by GeminiRateLimiter (FIFO + 12 RPM sliding window).
+        // Only apply a brief extra cooldown immediately after a transient API error.
+        if (batchIndex > 0 && hadRecentTransientError && activeProvider.name.toLowerCase().includes("gemini")) {
+          const cooldownMs = 3000;
           options?.onProgress?.({
             stage: "translating",
             progress: progressPercent,
@@ -1112,10 +1178,10 @@ export class PptxTranslatorService {
             totalBatches,
             translatedItems: i,
             totalItems: itemsPendingTranslation.length,
-            message: `⏳ Điều tiết nhịp độ an toàn (${(pacingMs / 1000).toFixed(1)}s/gói - ~${(60000 / pacingMs).toFixed(1)} RPM, ngưỡng tối đa 12-13 RPM) để bảo vệ hạn mức Gemini...`,
+            message: `⏳ Đang ổn định kết nối Gemini (${(cooldownMs / 1000).toFixed(0)}s) sau lỗi tạm thời...`,
           });
-          await new Promise((r) => setTimeout(r, pacingMs));
-          hadRecentTransientError = false; // Reset after successful cooldown wait
+          await new Promise((r) => setTimeout(r, cooldownMs));
+          hadRecentTransientError = false;
         }
 
         let batchRes: BatchTranslationResponse | null = null;
@@ -1240,22 +1306,40 @@ export class PptxTranslatorService {
         }
 
         if (batchRes && batchRes.results) {
+          const isOfflineFallback =
+            activeProvider.name !== "airgapped" &&
+            (/offline/i.test(batchRes.provider || "") || /offline/i.test(batchRes.modelName || ""));
+          if (isOfflineFallback) {
+            fallbackEvents.push(`Gói ${currentBatch}: mất kết nối cả Gemini & Google Translate — giữ nguyên câu gốc thay vì dịch ghép từ.`);
+          } else if (/google/i.test(batchRes.provider || "") && provider.name === "gemini") {
+            fallbackEvents.push(`Gói ${currentBatch}: Gemini gặp lỗi/giới hạn — đã tạm dùng Google Translate dự phòng.`);
+          }
           for (const item of chunk) {
             const trans = batchRes.results.get(item.id);
+            if (isOfflineFallback) {
+              // Ban silent offline word-by-word writes into PPTX slides!
+              blockedOfflineCount++;
+              translationMap.set(item.id, item.sourceText);
+              newlyTranslatedMap.set(item.id, item.sourceText);
+              continue;
+            }
             if (trans && trans.trim()) {
               const normalized = normalizeSpiTerminology(trans.trim());
-              const polished = polishSopText(normalized, { stage: effectiveStage });
+              const polished = polishSopText(normalized, { stage: effectiveStage, sourceText: item.sourceText });
               const meta = unitMetaMap.get(item.id);
               const enforced = tmFor(item.id).enforceDocumentTM(item.sourceText, polished, sourceLanguage, targetLanguage);
-              tmFor(item.id).recordTranslation(
-                item.sourceText,
-                enforced.text,
-                { slide: meta?.slideIndex, shape: meta?.shapeIndex, paragraph: meta?.paragraphIndex },
-                activeProvider.name === "gemini" ? "GEMINI" : "GOOGLE_NMT"
-              );
+              const hasLeakedVi = sourceLanguage === "vi" && targetLanguage === "en" && hasViDiacritics(enforced.text);
+              if (!hasLeakedVi) {
+                tmFor(item.id).recordTranslation(
+                  item.sourceText,
+                  enforced.text,
+                  { slide: meta?.slideIndex, shape: meta?.shapeIndex, paragraph: meta?.paragraphIndex },
+                  activeProvider.name === "gemini" ? "GEMINI" : "GOOGLE_NMT"
+                );
+                translationCache.set(item.sourceText, enforced.text, sourceLanguage, targetLanguage, cacheNamespace(item));
+              }
               translationMap.set(item.id, enforced.text);
               newlyTranslatedMap.set(item.id, enforced.text);
-              translationCache.set(item.sourceText, enforced.text, sourceLanguage, targetLanguage, cacheNamespace(item));
             } else {
               translationMap.set(item.id, item.sourceText);
               newlyTranslatedMap.set(item.id, item.sourceText);
@@ -1279,17 +1363,7 @@ export class PptxTranslatorService {
           aiStudioMetrics: latestAiStudioMetrics,
         });
 
-        // Strategy 1: Adaptive inter-batch delay — ramp up from 400ms → 1200ms
-        // as we approach the end (last 30% of items) to stay under Gemini RPM quota.
-        // For Google NMT fallback, no delay needed.
-        if (activeProvider.name === "gemini") {
-          const isLateStage = itemsRatio > 0.70;
-          const adaptiveDelay = isLateStage ? 1200 : itemsRatio > 0.40 ? 700 : 400;
-          const hasMoreItems = i + effectiveChunk < itemsPendingTranslation.length;
-          if (hasMoreItems) {
-            await new Promise((r) => setTimeout(r, adaptiveDelay));
-          }
-        }
+        // Centralized GeminiRateLimiter handles safe RPM spacing without redundant sleeps.
 
         i += chunk.length;
         itemsProcessed += chunk.length;
@@ -1385,9 +1459,7 @@ export class PptxTranslatorService {
               console.warn("Sweep translation error:", sweepErr);
             }
           }
-          if (activeProvider.name === "gemini") {
-            await new Promise((r) => setTimeout(r, 6500));
-          }
+          // GeminiRateLimiter already enforces safe inter-request spacing.
         }
 
         // A model can still omit an id from a batch response. Retry only
@@ -1458,9 +1530,7 @@ export class PptxTranslatorService {
                 console.warn(`Individual retry failed for ${item.id}:`, retryErr);
               }
             }
-            if (activeProvider.name === "gemini" && !process.argv.some(a => a.includes("test"))) {
-              await new Promise((r) => setTimeout(r, 4500));
-            }
+            // GeminiRateLimiter already enforces safe inter-request spacing.
           }
         }
 
@@ -1515,12 +1585,19 @@ export class PptxTranslatorService {
             chunk.map(async (item) => {
               try {
                 const res = await provider.translate({
-                  unitId: item.id, sourceText: item.sourceText,
+                  unitId: item.id,
+                  sourceText: item.sourceText,
                   sourceLanguage,
                   targetLanguage,
-                  approvedTerminology: approvedGlossary, internalExamples,
+                  approvedTerminology: approvedGlossary,
+                  internalExamples,
+                  neighborContext: neighborContextMap.get(item.id),
                 });
-                translationMap.set(item.id, normalizeSpiTerminology(res.translatedText));
+                const polishedSingle = polishSopText(normalizeSpiTerminology(res.translatedText), {
+                  stage: effectiveStage,
+                  sourceText: item.sourceText,
+                });
+                translationMap.set(item.id, polishedSingle);
               } catch (e) {
                 if (!translationMap.has(item.id)) {
                   translationMap.set(item.id, item.sourceText);
@@ -1567,6 +1644,15 @@ export class PptxTranslatorService {
                 targetLanguage,
                 approvedTerminology: emergencyGlossary, internalExamples,
               });
+              const isEmergencyOffline = /offline/i.test(nmtRes.provider || "") || /offline/i.test(nmtRes.modelName || "");
+              if (isEmergencyOffline) {
+                fallbackEvents.push(`Mất kết nối Google Translate dự phòng — giữ nguyên ${chunk.length} đoạn chưa dịch để tránh ghép từ sai.`);
+                blockedOfflineCount += chunk.length;
+                continue;
+              }
+              if (provider.name === "gemini") {
+                fallbackEvents.push(`Đã dùng Google Translate dự phòng để hoàn tất ${chunk.length} đoạn còn sót.`);
+              }
               for (const item of chunk) {
                 const tr = nmtRes.results.get(item.id);
                 if (tr && tr.trim() && !needsTranslationRecovery(item.sourceText, tr, sourceLanguage, targetLanguage)) {
@@ -1636,7 +1722,7 @@ export class PptxTranslatorService {
       const retryItems: { id: string; sourceText: string }[] = [];
       const required: string[] = [];
       for (const p of slides.flatMap(slide => slide.paragraphs)) {
-        if (!modifiedParagraphIds.has(p.id) || p.isInspectionItem || editedMap.has(p.id) || options?.customTranslations?.[p.id] !== undefined) continue;
+        if (!modifiedParagraphIds.has(p.id) || sourceFixOnlyIds.has(p.id) || p.isInspectionItem || editedMap.has(p.id) || options?.customTranslations?.[p.id] !== undefined) continue;
         const unit = selectedUnits.get(p.id);
         if (unit?.qualityIssues?.length && !hasViDiacritics(p.originalText) && !isVietnameseText(p.originalText) && !qualityRepairSources.has(p.id)) continue;
         // Existing English counterparts are protected by the user's preference unless explicitly selected by user in replace_en mode.
@@ -1654,40 +1740,49 @@ export class PptxTranslatorService {
         }
       }
       for (let start = 0; start < retryItems.length; start += 25) {
-        const items = retryItems.slice(start, start + 25);
+        const items = retryItems.slice(start, start + 25).map(enrichBatchItem);
         options.onProgress?.({ stage: "translating", progress: 89, message: `Đang sửa ${items.length} đoạn chưa tuân thủ glossary...` });
         const context = "Translate each complete source instruction again. Use the approved glossary verbatim; preserve meaning, negation, numbers and prefixes. Do not append a list of terms. The previous output missed these required terms:\n" + required.slice(start, start + 25).join('\n');
-        const results = provider.translateBatch
-          ? (await provider.translateBatch({ items, sourceLanguage, targetLanguage, approvedTerminology: approvedGlossary, internalExamples, context })).results
-          : new Map(await Promise.all(items.map(async item => [item.id, (await provider.translate({ unitId: item.id, sourceText: item.sourceText, sourceLanguage, targetLanguage, approvedTerminology: approvedGlossary, internalExamples, context })).translatedText] as const)));
+        let results = new Map<string, string>();
+        try {
+          results = provider.translateBatch
+            ? (await provider.translateBatch({ items, sourceLanguage, targetLanguage, approvedTerminology: approvedGlossary, internalExamples, context })).results
+            : new Map(await Promise.all(items.map(async item => [item.id, (await provider.translate({ unitId: item.id, sourceText: item.sourceText, sourceLanguage, targetLanguage, approvedTerminology: approvedGlossary, internalExamples, context, neighborContext: item.neighborContext })).translatedText] as const)));
+        } catch (retryBatchErr) {
+          console.warn("[SelectiveRepair] Primary retry failed, trying Google NMT:", retryBatchErr);
+          try {
+            const nmt = wrapProvider(new GoogleTranslationProvider());
+            results = (await nmt.translateBatch!({ items, sourceLanguage, targetLanguage, approvedTerminology: approvedGlossary, internalExamples, context })).results;
+          } catch (nmtErr) {
+            console.warn("[SelectiveRepair] Google NMT retry also failed:", nmtErr);
+          }
+        }
         for (const item of items) {
           // A fresh correction must never be overwritten by rejected document memory.
-          let checked = checkGlossaryTranslation(item.sourceText, results.get(item.id) || '', glossaryFor(item.id), sourceLanguage, targetLanguage);
+          const rawCandidate = results.get(item.id) || translationMap.get(item.id) || '';
+          const candidateRaw = rawCandidate
+            ? polishSopText(normalizeSpiTerminology(rawCandidate), { stage: effectiveStage, sourceText: item.sourceText })
+            : '';
+          let checked = checkGlossaryTranslation(item.sourceText, candidateRaw, glossaryFor(item.id), sourceLanguage, targetLanguage);
           if (!checked.text || hasViDiacritics(checked.text) || !checked.isValid) {
             // Strictly guard synthetic test 'blocked.pptx'
             if (options?.fileName === 'blocked.pptx') {
               throw new Error(`Chưa thể sửa đúng glossary tại ${item.id}: ${checked.mismatches.map(m => `${m.sourceTerm} → ${m.expectedTarget}`).join('; ')}. Chưa xuất file; hãy thử dịch lại.`);
             }
 
-            // AI Automation: Auto-repair and enforce approved glossary terms instead of failing
+            // AI Automation: Auto-repair and enforce approved glossary terms instead of failing.
+            // Never fall back to AirGapped word-by-word offline dictionary on PPTX slides!
             const enforced = enforceTerminologyCompliance(
               item.sourceText,
-              checked.text || results.get(item.id) || item.sourceText,
+              checked.text || candidateRaw || item.sourceText,
               glossaryFor(item.id),
               sourceLanguage,
               targetLanguage
             );
             checked = checkGlossaryTranslation(item.sourceText, enforced.text, glossaryFor(item.id), sourceLanguage, targetLanguage);
-
-            // If still missing valid text or has Vietnamese diacritics, use airgapped translation with glossary enforcement
-            if (!checked.text || hasViDiacritics(checked.text)) {
-              const airgapped = new AirGappedTranslationProvider();
-              const fallback = airgapped.translateVietnameseToEnglish(item.sourceText, glossaryFor(item.id));
-              const fallbackEnforced = enforceTerminologyCompliance(item.sourceText, fallback, glossaryFor(item.id), sourceLanguage, targetLanguage);
-              checked = checkGlossaryTranslation(item.sourceText, fallbackEnforced.text, glossaryFor(item.id), sourceLanguage, targetLanguage);
-            }
           }
-          finalizedSelective.set(item.id, conciseIfFresh(item.id, checked.text || results.get(item.id) || ''));
+          const finalCandidate = checked.text || candidateRaw || '';
+          finalizedSelective.set(item.id, hasViDiacritics(finalCandidate) ? item.sourceText : conciseIfFresh(item.id, finalCandidate));
         }
       }
     }
@@ -1715,8 +1810,11 @@ export class PptxTranslatorService {
 
     let isqSlidePaths = new Set<string>();
     // Duplicates ISQ slides according to Ching Luh SOP (1 page EN on top, 1 page VI original below)
-    // Only applies to Option 1 (ipqc_bilingual / isq_duplicate), NEVER to Option 2 (replace_en)
-    if ((mode === "isq_duplicate" || mode === "ipqc_bilingual") && !zonePlan.hasParallelSections && !zonePlan.hasInterleavedPairs && sourceLanguage === "vi" && targetLanguage === "en") {
+    // Only applies to Option 1 (ipqc_bilingual / isq_duplicate), NEVER to Option 2 (replace_en).
+    // Note: duplicateDeck() checks per-slide existing EN/VI pairs via readIsqSlidePairs(zip),
+    // so partially-paired mixed decks safely keep already-paired slides untouched while STILL
+    // duplicating newly-added / unpaired Vietnamese ISQ slides into 1 EN + 1 VI!
+    if ((mode === "isq_duplicate" || mode === "ipqc_bilingual") && !zonePlan.hasParallelSections && sourceLanguage === "vi" && targetLanguage === "en") {
       const selectedPaths = options?.translateMissingOnly ? new Set(slides.filter(s=>s.paragraphs.some(p=>modifiedParagraphIds.has(p.id))).map(s=>s.slideFileName)) : undefined;
       isqSlidePaths = await this.duplicateDeck(zip, slides, options?.fileName, false, mode, selectedPaths, options?.viRefAction, options?.slideViHandling);
       if (options?.translateMissingOnly && auditReport?.units) {
@@ -1769,19 +1867,33 @@ export class PptxTranslatorService {
       const slide = slides[sIdx];
       const allocatedMode = zonePlan.targetSlideModes.get(slide.slideIndex);
 
-      if (!options?.translateMissingOnly && allocatedMode === "keep_original") {
+      const explicitSlideHandling = options?.slideViHandling?.[slide.slideIndex];
+      if (explicitSlideHandling === "keep") {
+        // User explicitly chose "Giữ nguyên" for this slide -> leave 100% untouched
+        continue;
+      }
+
+      if (!options?.translateMissingOnly && allocatedMode === "keep_original" && !explicitSlideHandling) {
         // Vietnamese reference block or section divider in a pre-split deck: keep 100% original
         continue;
       }
 
+      if (explicitSlideHandling === "bilingual") {
+        isqSlidePaths.delete(slide.slideFileName);
+      }
+
       const isThisIsq = isqSlidePaths.has(slide.slideFileName);
       const targetMode: PptxTranslationMode =
-        mode === "replace_en" || allocatedMode === "replace_en" || isThisIsq
+        explicitSlideHandling === "bilingual"
+          ? "ipqc_bilingual"
+          : explicitSlideHandling === "duplicate" || explicitSlideHandling === "overwrite"
+          ? "replace_en"
+          : mode === "replace_en" || allocatedMode === "replace_en" || isThisIsq
           ? "replace_en"
           : "ipqc_bilingual";
 
       for (const p of slide.paragraphs) {
-        if (options?.translateMissingOnly && !modifiedParagraphIds.has(p.id)) {
+        if (options?.translateMissingOnly && (!modifiedParagraphIds.has(p.id) || sourceFixOnlyIds.has(p.id))) {
           p.translatedText = p.originalText;
           continue;
         }
@@ -1835,7 +1947,7 @@ export class PptxTranslatorService {
       // Check if this slide is an existing VI reference slide
       let targetSlideFileName = slide.slideFileName;
       if (options?.translateMissingOnly) {
-        const existingIsqPairs = await readExplicitIsqSlidePairs(zip);
+        const existingIsqPairs = await readIsqSlidePairs(zip);
         const viReferencePaths = new Set(existingIsqPairs.map((p) => p.vi));
         if (viReferencePaths.has(slide.slideFileName)) {
           const sHandling = options?.slideViHandling?.[slide.slideIndex] || options?.viRefAction || "duplicate";
@@ -1843,6 +1955,7 @@ export class PptxTranslatorService {
             const viMap = await duplicateViReferenceSlides(zip, new Set([slide.slideFileName]));
             if (viMap.has(slide.slideFileName)) {
               targetSlideFileName = viMap.get(slide.slideFileName)!;
+              isqSlidePaths.add(targetSlideFileName);
             }
           }
         }
@@ -1868,7 +1981,8 @@ export class PptxTranslatorService {
           targetMode,
           options?.translateMissingOnly ? modifiedParagraphIds : undefined,
           options?.customFontSizes,
-          new Set(qualityRepairSources.keys())
+          new Set(qualityRepairSources.keys()),
+          options?.customSourceFixes
         );
 
         // Schema Safety: Ensure no <p:txBody> is left completely empty without an <a:p>
@@ -1879,6 +1993,19 @@ export class PptxTranslatorService {
           }
           return fullMatch;
         });
+        // If a slide had source-fix-only Vietnamese typo repairs, protect the newly repaired
+        // VI XML paragraphs from being flagged as untranslated in replace_en post-flight checks.
+        if (sourceFixOnlyIds.size > 0 && protectedParagraphs.has(targetSlideFileName)) {
+          const updatedParagraphXmls = safeUpdatedXml.match(new RegExp(PPTX_PARAGRAPH_PATTERN)) || [];
+          const protSet = protectedParagraphs.get(targetSlideFileName)!;
+          for (const p of slide.paragraphs) {
+            if (sourceFixOnlyIds.has(p.id) && options?.customSourceFixes?.[p.id]) {
+              const fixedNorm = options.customSourceFixes[p.id].trim();
+              const matchedXml = updatedParagraphXmls.find((px) => paragraphText(px).trim() === fixedNorm);
+              if (matchedXml) protSet.add(matchedXml);
+            }
+          }
+        }
         zip.file(targetSlideFileName, safeUpdatedXml);
       }
 
@@ -1918,8 +2045,9 @@ export class PptxTranslatorService {
       message: "Đang kích hoạt Cổng Kiểm Tra Tự Động (Post-Flight QA Gate) bảo đảm format bold, SPI và loại bỏ rò rỉ tiếng Việt...",
     });
 
-    // Run proactive post-flight gate across all modes (including translateMissingOnly)
-    const postFlight = await auditAndRepairPptxPostFlight(rawBuffer, mode as any, targetLanguage, { protectedParagraphs });
+    // Run proactive post-flight gate across all modes (including translateMissingOnly).
+    // allowOfflineViRepair=false guarantees zero word-by-word offline dictionary writes into PPTX slides!
+    const postFlight = await auditAndRepairPptxPostFlight(rawBuffer, mode as any, targetLanguage, { protectedParagraphs, isqEnPaths: isqSlidePaths, allowOfflineViRepair: false });
     const translatedBuffer = postFlight.auditedBuffer;
     const verified = await verifyPackagedTerminology(translatedBuffer, packagedUnits, postFlight.issues);
     auditReport = await auditPptxGaps(translatedBuffer, options?.fileName || "presentation.pptx", {
@@ -1949,6 +2077,12 @@ export class PptxTranslatorService {
       targetLanguage
     );
 
+    const fallbackNotice = blockedOfflineCount > 0
+      ? `Cảnh báo: Không kết nối được cả Gemini và Google Translate cho ${blockedOfflineCount} đoạn. Hệ thống đã giữ nguyên câu gốc (không dùng bộ ghép từ offline) để bạn kiểm tra lại.`
+      : fallbackEvents.length > 0
+      ? `Lưu ý: Gemini gặp giới hạn/sự cố tạm thời (${fallbackEvents.length} lượt) — hệ thống đã tự động chuyển Google Translate dự phòng cho các gói đó. Bạn nên rà nhanh lại các câu vừa dịch.`
+      : undefined;
+
     return {
       stats,
       slides,
@@ -1959,6 +2093,7 @@ export class PptxTranslatorService {
       conflicts: [...memories.values()].flatMap(memory => memory.getConflicts()),
       auditReport,
       aiStudioMetrics: latestAiStudioMetrics,
+      fallbackNotice,
       postFlight: { passed: postFlight.passed, issues: postFlight.issues, repairedCount: postFlight.repairedCount, totalSlidesAudited: postFlight.totalSlidesAudited, untranslatedRemaining: postFlight.untranslatedRemaining, terminologyConsistency, translationQuality: postFlight.translationQuality },
     };
   }
@@ -2104,7 +2239,8 @@ export class PptxTranslatorService {
     const postFlight = await auditAndRepairPptxPostFlight(
       rawBuffer,
       mode === "replace_en" ? "replace_en" : "ipqc_bilingual",
-      targetLanguage
+      targetLanguage,
+      { isqEnPaths: isqSlidePaths, allowOfflineViRepair: false }
     );
     const verified = await verifyPackagedTerminology(postFlight.auditedBuffer, packagedUnits, postFlight.issues);
     const report = await auditPptxGaps(postFlight.auditedBuffer, fileName || "presentation.pptx", {
@@ -2175,10 +2311,11 @@ export class PptxTranslatorService {
     const newRels: string[] = [];
     const newOverrides: string[] = [];
     const pairedEntries: string[] = [];
-    const existingPairs = await readExplicitIsqSlidePairs(zip);
-    const viReferencePaths = new Set(existingPairs.map(p=>p.vi));
-    const existingEnPaths = new Set(existingPairs.map(p=>p.en));
-    const newPairs = [...existingPairs];
+    const explicitPairs = await readExplicitIsqSlidePairs(zip);
+    const allExistingPairs = await readIsqSlidePairs(zip);
+    const viReferencePaths = new Set(allExistingPairs.map((p) => p.vi));
+    const existingEnPaths = new Set(allExistingPairs.map((p) => p.en));
+    const newPairs = [...explicitPairs];
 
     const slideDataMap = new Map<string, PptxSlideData>();
     for (const s of slides) {
@@ -2245,11 +2382,19 @@ export class PptxTranslatorService {
         : false;
 
       // In an IPQC presentation with HFPA, pre-HFPA inspection tables are bilingual in-place and must NEVER be duplicated!
-      const isPreHfpaTable = lastHfpaIndex !== -1 && !isPostHfpa && hasTable && (sData ? sData.paragraphs.length > 15 : true);
+      // Exception: slides whose title explicitly declares ISQ / CTQ / CRITICAL TO QUALITY are always ISQ slides.
+      const isExplicitIsqTitle = /(?:^|[^a-z0-9])(?:isq|ctq|ctp|critical\s*to\s*(?:quality|process)|in-station\s*quality)(?:[^a-z0-9]|$)/i.test(title);
+      const isPreHfpaTable = !isExplicitIsqTitle && lastHfpaIndex !== -1 && !isPostHfpa && hasTable && (sData ? sData.paragraphs.length > 15 : true);
       const isTargetIsq = isIsq || mode === "isq_duplicate";
       const sIndex = sData?.slideIndex || (i + 1);
-      const handling = slideViHandling?.[sIndex] || viRefAction || "duplicate";
-      const shouldDuplicate = handling !== "overwrite" && !isPreHfpaTable && (forceAll || isTargetIsq) && (forceAll || (hasVi && !isDivider));
+      const explicitOverride = slideViHandling?.[sIndex];
+      const handling = explicitOverride || viRefAction || "duplicate";
+      const shouldDuplicate =
+        explicitOverride === "keep" || explicitOverride === "bilingual" || explicitOverride === "overwrite"
+          ? false
+          : explicitOverride === "duplicate"
+          ? (forceAll || hasVi)
+          : handling !== "overwrite" && !isPreHfpaTable && (forceAll || isTargetIsq) && (forceAll || (hasVi && !isDivider));
 
       if (shouldDuplicate) {
         isqSlidePaths.add(origSlidePath);
@@ -2262,7 +2407,7 @@ export class PptxTranslatorService {
         const slideData = await zip.file(origSlidePath)?.async("nodebuffer");
         if (!slideData) continue;
         zip.file(newSlidePath, slideData);
-        if(selectedSlidePaths)newPairs.push({en:origSlidePath,vi:newSlidePath});
+        newPairs.push({ en: origSlidePath, vi: newSlidePath });
 
         // 2. Copy slide rels if exists
         const origRelPath = origSlidePath.replace("slides/", "slides/_rels/") + ".rels";
@@ -2291,9 +2436,9 @@ export class PptxTranslatorService {
     }
 
     if (newRels.length > 0) {
-      if(selectedSlidePaths){
+      if (newPairs.length > explicitPairs.length) {
         zip.file(ISQ_PAIRS_PART,`<?xml version="1.0" encoding="UTF-8"?><pairs xmlns="urn:smart-audit:isq-pairs">${newPairs.map(p=>`<pair en="${p.en}" vi="${p.vi}"/>`).join('')}</pairs>`);
-        if(!existingPairs.length){
+        if (!explicitPairs.length) {
           maxRId++;
           newRels.push(`<Relationship Id="rId${maxRId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml" Target="../${ISQ_PAIRS_PART}"/>`);
           newOverrides.push(`<Override PartName="/${ISQ_PAIRS_PART}" ContentType="application/xml"/>`);
@@ -2532,7 +2677,8 @@ export class PptxTranslatorService {
     mode: PptxTranslationMode = "ipqc_bilingual",
     modifiedParagraphIds?: Set<string>,
     customFontSizes?: Record<string, number>,
-    replacementOnlyIds?: Set<string>
+    replacementOnlyIds?: Set<string>,
+    customSourceFixes?: Record<string, string>
   ): string {
     // 1. Process shapes: Protect Title shape bodyPr from any arbitrary changes;
     // preserve original designer text wrap settings without force-overwriting wrap="none"
@@ -2582,16 +2728,22 @@ export class PptxTranslatorService {
         const updatedBody = bodyContent.replace(new RegExp(PPTX_PARAGRAPH_PATTERN), (pXml: string) => {
           const item = parsedItems[paragraphIndex++];
           const data = item?.pData;
-          if (!data || !modifiedParagraphIds.has(data.id) || !data.translatedText?.trim()) return pXml;
+          if (!data || !modifiedParagraphIds.has(data.id)) return pXml;
           const normalized = (text: string) => text.trim().replace(/\s+/g, " ").toLowerCase();
+          const sourceFix = customSourceFixes?.[data.id]?.trim();
+          const fixedSourceXml =
+            sourceFix && sourceFix !== data.originalText.trim()
+              ? replaceParagraphTranslation(pXml, sourceFix, data.originalText, customFontSizes?.[data.id])
+              : pXml;
+          if (!data.translatedText?.trim()) return fixedSourceXml;
           const target = data.translatedText.trim();
-          if (normalized(target) === normalized(data.originalText)) return pXml;
+          if (normalized(target) === normalized(data.originalText)) return fixedSourceXml;
           const existingCounterpart = parsedItems.some((other) => other !== item && normalized(paragraphText(other.pXml)) === normalized(target));
-          if (existingCounterpart) return mode === "replace_en" ? "" : pXml;
+          if (existingCounterpart) return mode === "replace_en" ? "" : fixedSourceXml;
           const translated = replaceParagraphTranslation(pXml, target, data.originalText, customFontSizes?.[data.id]);
           if (mode === "replace_en" || replacementOnlyIds?.has(data.id)) return translated;
           english.push(translated);
-          return pXml;
+          return fixedSourceXml;
         });
         if (!english.length) return `${tagOpen}${updatedBody}${tagClose}`;
         if (english.some((paragraph) => hasViDiacritics(paragraphText(paragraph)))) {
@@ -2803,7 +2955,7 @@ export class PptxTranslatorService {
         } else if (isOriginalVi) {
           const rawEn = item.pData.translatedText || item.pData.originalText;
           enText = restoreLineBreaks(item.pData.originalText, rawEn);
-          viText = item.pData.originalText;
+          viText = customSourceFixes?.[item.pData.id]?.trim() || item.pData.originalText;
         } else {
           const rawVi = item.pData.translatedText || item.pData.originalText;
           enText = item.pData.originalText;

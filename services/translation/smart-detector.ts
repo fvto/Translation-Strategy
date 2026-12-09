@@ -91,6 +91,7 @@ export interface TextUnitLocation {
   cellAddress?: string;
   rowNumber?: number;
   colNumber?: number;
+  tableId?: string;
   isTable?: boolean;
   isTitle?: boolean;
   isInspectionItem?: boolean;
@@ -123,6 +124,8 @@ export interface ScannedTextUnit {
   suspiciousSegments?: string[];
   glossaryCorrections?: { sourceTerm: string; expectedTarget: string }[];
   glossaryMismatches?: { sourceTerm: string; expectedTarget: string }[];
+  sourceIssues?: import("./vi-source-inspector").ViSourceIssue[];
+  suggestedSourceFix?: string;
 }
 
 export interface TranslationAuditGroup {
@@ -146,6 +149,20 @@ export interface SlidePairSummary {
   viTitle?: string;
   status: "auto" | "manual";
   itemCount?: number;
+}
+
+export type SlideAutoHandlingMode = "bilingual" | "duplicate" | "keep";
+
+export interface SlidePlanEntry {
+  slideIndex: number;
+  title: string;
+  recommendedMode: SlideAutoHandlingMode;
+  reason: string;
+  hasTable: boolean;
+  isIsq: boolean;
+  isPaired: boolean;
+  pairedWithSlide?: number;
+  needsTranslationCount: number;
 }
 
 export interface SmartAuditReport {
@@ -172,10 +189,12 @@ export interface SmartAuditReport {
   units: ScannedTextUnit[];
   groups?: TranslationAuditGroup[];
   slidePairs?: SlidePairSummary[];
+  slidePlan?: SlidePlanEntry[];
   attentionCount?: number;
   safeFixCount?: number;
   suspiciousTranslationCount?: number;
   translationConflictCount?: number;
+  sourceIssueCount?: number;
   aiAudited?: boolean;
   aiAuditedItemCount?: number;
   requiresIsqDuplicate?: boolean;

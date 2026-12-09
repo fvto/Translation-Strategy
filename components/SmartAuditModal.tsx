@@ -6,7 +6,7 @@ import { X, Zap, ShieldCheck, Filter, ArrowRight, RefreshCw, Pencil, Check, Rota
 import type { SmartAuditReport, TextUnitStatus, TranslationAuditGroup, ScannedTextUnit } from "@/services/translation/smart-detector";
 import { SmartAuditSlideCanvas } from "./SmartAuditSlideCanvas";
 
-export type ViReferenceHandlingMode = "overwrite" | "duplicate" | "bilingual";
+export type ViReferenceHandlingMode = "overwrite" | "duplicate" | "bilingual" | "keep";
 
 export interface ViHandlingOptions {
   viHandlingMode?: ViReferenceHandlingMode;
@@ -22,14 +22,16 @@ interface SmartAuditModalProps {
     selectedUnitIds?: string[],
     customTranslations?: Record<string, string>,
     options?: ViHandlingOptions,
-    customFontSizes?: Record<string, number>
+    customFontSizes?: Record<string, number>,
+    customSourceFixes?: Record<string, string>
   ) => void;
   onTranslateAll?: () => void;
   onApplySuggestions?: (
     unitIds: string[],
     customTranslations?: Record<string, string>,
     options?: ViHandlingOptions,
-    customFontSizes?: Record<string, number>
+    customFontSizes?: Record<string, number>,
+    customSourceFixes?: Record<string, string>
   ) => Promise<void>;
   isLoading?: boolean;
   onScanComplete?: () => void;
@@ -69,16 +71,94 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
   const [slideRangeInput, setSlideRangeInput] = useState("");
   const [expandedSlideIndex, setExpandedSlideIndex] = useState<number | null>(null);
 
-  // VI Reference handling options ("duplicate" | "overwrite" | "bilingual")
+  // VI Reference handling options ("duplicate" | "overwrite" | "bilingual" | "keep")
   const [viHandlingMode, setViHandlingMode] = useState<ViReferenceHandlingMode>("duplicate");
   const [slideViHandling, setSlideViHandling] = useState<Record<number, ViReferenceHandlingMode>>({});
 
+  const slidePlanMap = useMemo(() => {
+    const map = new Map<number, import("@/services/translation/smart-detector").SlidePlanEntry>();
+    for (const entry of report?.slidePlan || []) {
+      map.set(entry.slideIndex, entry);
+    }
+    return map;
+  }, [report?.slidePlan]);
+
   const getSlideViMode = (slideNum: number): ViReferenceHandlingMode => {
-    return slideViHandling[slideNum] || viHandlingMode;
+    return slideViHandling[slideNum] || slidePlanMap.get(slideNum)?.recommendedMode || viHandlingMode;
   };
+
+  const getEffectiveSlideMode = (slideNum: number): "bilingual" | "duplicate" | "keep" => {
+    const override = slideViHandling[slideNum];
+    if (override === "bilingual" || override === "duplicate" || override === "keep") return override;
+    if (override === "overwrite") return "bilingual";
+    const planned = slidePlanMap.get(slideNum)?.recommendedMode;
+    if (planned) return planned;
+    return "bilingual";
+  };
+
+  const handleSetSlideMode = (slideNum: number, mode: ViReferenceHandlingMode) => {
+    setSlideViHandling((prev) => ({ ...prev, [slideNum]: mode }));
+    const unitsInSlide = (report?.units || []).filter((u) => u.location.slideIndex === slideNum);
+    if (mode === "keep") {
+      setSelected((prev) => {
+        const next = new Set(prev);
+        for (const u of unitsInSlide) next.delete(u.id);
+        return next;
+      });
+    } else if (mode === "duplicate" || mode === "bilingual") {
+      const hasAnySelected = unitsInSlide.some((u) => selected.has(u.id));
+      if (!hasAnySelected) {
+        const candidates = unitsInSlide.filter(
+          (u) => u.requiresTranslation || u.selectedForTranslation || /[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớởỡợùúụủũưừứựửữỳýỵỷỹđĐ]/i.test(u.sourceText)
+        );
+        if (candidates.length > 0) {
+          setExcluded((prev) => new Set([...prev].filter((id) => !candidates.some((c) => c.id === id))));
+          setSelected((prev) => {
+            const next = new Set(prev);
+            for (const c of candidates) next.add(c.id);
+            return next;
+          });
+        }
+      }
+    }
+  };
+
+  const buildEffectiveSlideViHandling = (): Record<number, ViReferenceHandlingMode> => {
+    const merged: Record<number, ViReferenceHandlingMode> = {};
+    for (const [sNum, entry] of slidePlanMap.entries()) {
+      if (entry.recommendedMode === "duplicate" || entry.recommendedMode === "bilingual") {
+        merged[sNum] = entry.recommendedMode;
+      }
+    }
+    for (const [sKey, mode] of Object.entries(slideViHandling)) {
+      merged[Number(sKey)] = mode;
+    }
+    return merged;
+  };
+
+  const slideProjection = useMemo(() => {
+    const totalOrig = report?.totalSlides || 0;
+    let bilingualCount = 0;
+    let duplicateCount = 0;
+    let keepCount = 0;
+    for (let s = 1; s <= totalOrig; s++) {
+      const m = getEffectiveSlideMode(s);
+      if (m === "duplicate") duplicateCount++;
+      else if (m === "bilingual") bilingualCount++;
+      else keepCount++;
+    }
+    return {
+      totalOrig,
+      projectedTotal: totalOrig + duplicateCount,
+      bilingualCount,
+      duplicateCount,
+      keepCount,
+    };
+  }, [report?.totalSlides, slidePlanMap, slideViHandling]);
 
   // Custom translation editing states
   const [customEdits, setCustomEdits] = useState<Record<string, string>>({});
+  const [customSourceFixes, setCustomSourceFixes] = useState<Record<string, string>>({});
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");
@@ -95,6 +175,7 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
     setExcluded(new Set());
     setIgnored(new Set());
     setCustomEdits({});
+    setCustomSourceFixes({});
     setEditingGroupId(null);
     setEditingUnitId(null);
     setPreview(null);
@@ -240,10 +321,118 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
     setSelected(new Set(safeUnits.map((u) => u.id)));
   };
 
+  const sourceIssueUnits = useMemo(() => {
+    if (!report) return [];
+    return report.units.filter((u) => Boolean(u.sourceIssues?.length));
+  }, [report]);
+
+  const fixableSourceUnits = useMemo(() => {
+    return sourceIssueUnits.filter((u) => Boolean(u.suggestedSourceFix));
+  }, [sourceIssueUnits]);
+
+  const activeSourceFixCount = Object.keys(customSourceFixes).length;
+
+  const toggleSourceFix = (unit: ScannedTextUnit) => {
+    if (!unit.suggestedSourceFix) return;
+    setCustomSourceFixes((prev) => {
+      if (prev[unit.id] !== undefined) {
+        const next = { ...prev };
+        delete next[unit.id];
+        return next;
+      }
+      return { ...prev, [unit.id]: unit.suggestedSourceFix! };
+    });
+  };
+
+  const toggleAllSourceTypoFixes = () => {
+    if (!fixableSourceUnits.length) return;
+    const allEnabled = fixableSourceUnits.every((u) => customSourceFixes[u.id] !== undefined);
+    if (allEnabled) {
+      setCustomSourceFixes({});
+    } else {
+      const next: Record<string, string> = {};
+      for (const u of fixableSourceUnits) {
+        if (u.suggestedSourceFix) next[u.id] = u.suggestedSourceFix;
+      }
+      setCustomSourceFixes(next);
+    }
+  };
+
+  const renderSourceIssueCard = (u: ScannedTextUnit) => {
+    if (!u.sourceIssues?.length) return null;
+    const isSourceFixEnabled = customSourceFixes[u.id] !== undefined;
+    return (
+      <div className="mt-1.5 p-2 rounded-lg bg-amber-50/90 dark:bg-amber-950/35 border border-amber-300/90 dark:border-amber-700/70 space-y-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span className="font-semibold text-amber-900 dark:text-amber-200">
+              Cảnh báo tiếng Việt nguồn ({u.sourceIssues.length})
+            </span>
+            {u.sourceIssues.map((iss, idx) => (
+              <span
+                key={idx}
+                className={`px-1.5 py-0.5 rounded font-medium ${
+                  iss.type === "typo"
+                    ? "bg-amber-200/80 dark:bg-amber-900/70 text-amber-950 dark:text-amber-100"
+                    : iss.type === "shorthand"
+                    ? "bg-indigo-100 dark:bg-indigo-900/60 text-indigo-800 dark:text-indigo-200"
+                    : "bg-sky-100 dark:bg-sky-900/60 text-sky-800 dark:text-sky-200"
+                }`}
+              >
+                {iss.type === "typo" && iss.suggestedSourceFix
+                  ? `Lỗi gõ: "${iss.originalFragment}" → "${iss.suggestedSourceFix}"`
+                  : iss.type === "shorthand" && iss.intendedMeaningEn
+                  ? `Viết tắt xưởng: "${iss.originalFragment}" → "${iss.intendedMeaningEn}"`
+                  : `Ngắt vế: "${iss.originalFragment}"`}
+              </span>
+            ))}
+          </div>
+          {u.suggestedSourceFix && (
+            <button
+              type="button"
+              onClick={() => toggleSourceFix(u)}
+              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer flex items-center gap-1 ${
+                isSourceFixEnabled
+                  ? "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"
+                  : "bg-white dark:bg-slate-900 text-amber-800 dark:text-amber-200 border-amber-400 dark:border-amber-600 hover:bg-amber-100 dark:hover:bg-amber-900/50"
+              }`}
+              title="Bật để sửa luôn lỗi gõ trên chữ tiếng Việt gốc trong file PowerPoint xuất ra"
+            >
+              {isSourceFixEnabled ? <Check className="w-3 h-3" /> : <Pencil className="w-3 h-3" />}
+              <span>{isSourceFixEnabled ? "Sẽ sửa chữ VI gốc" : "Sửa chữ VI gốc"}</span>
+            </button>
+          )}
+        </div>
+        <div className="space-y-0.5 text-amber-900/90 dark:text-amber-200/90">
+          {u.sourceIssues.map((iss, idx) => (
+            <p key={idx} className="leading-snug">• {iss.explanationVi}</p>
+          ))}
+        </div>
+        {isSourceFixEnabled && u.suggestedSourceFix && (
+          <p className="pt-1 border-t border-amber-200 dark:border-amber-800/70 text-emerald-800 dark:text-emerald-300 font-medium">
+            Chữ VI sau khi sửa: {u.suggestedSourceFix}
+          </p>
+        )}
+      </div>
+    );
+  };
+
   const groups = useMemo(() => {
     if (!report) return [];
     let base: TranslationAuditGroup[] = [];
-    if (filter === "ALREADY_TRANSLATED" || filter === "NON_TRANSLATABLE") {
+    if (filter === "source_issues") {
+      base = report.units.filter((u) => Boolean(u.sourceIssues?.length)).map((u) => ({
+        id: `source_issue:${u.id}`,
+        type: "language_quality" as const,
+        title: u.sourceText,
+        unitIds: [u.id],
+        reason: u.sourceIssues!.map((iss) => iss.explanationVi).join(" "),
+        confidence: 0.95,
+        safeToApply: false,
+        suggestedTranslation: u.suggestedTranslation,
+      }));
+    } else if (filter === "ALREADY_TRANSLATED" || filter === "NON_TRANSLATABLE") {
       base = report.units.filter((u) => u.status === filter).map((u) => ({
         id: u.id, type: "translation" as const, title: u.sourceText, unitIds: [u.id], reason: u.reason, confidence: u.confidence, safeToApply: false, suggestedTranslation: u.suggestedTranslation,
       }));
@@ -256,7 +445,7 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
       const u = byId.get(id);
       const effectiveTranslation = customEdits[id] !== undefined ? customEdits[id] : u?.suggestedTranslation;
       return u && (slide === "all" || String(u.location.slideIndex) === slide) &&
-        (filter === "attention" || filter === "all" || (filter === "reuse" && ["TM_REUSE", "LOCKED_TERMINOLOGY", "POSSIBLE_TRANSLATION"].includes(u.status)) || u.status === filter) &&
+        (filter === "attention" || filter === "all" || filter === "source_issues" || (filter === "reuse" && ["TM_REUSE", "LOCKED_TERMINOLOGY", "POSSIBLE_TRANSLATION"].includes(u.status)) || u.status === filter) &&
         (!query.trim() || (u.sourceText + " " + (effectiveTranslation || "")).toLocaleLowerCase().includes(query.toLocaleLowerCase()));
     }) })).filter((g) => g.unitIds.length);
   }, [report, byId, ignored, filter, slide, query, customEdits]);
@@ -452,7 +641,7 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
     if (!preview || !onApplySuggestions) return;
     setBusy(true); setError("");
     try {
-      await onApplySuggestions(preview, customEdits, { viHandlingMode, slideViHandling }, customFontSizes);
+      await onApplySuggestions(preview, customEdits, { viHandlingMode, slideViHandling: buildEffectiveSlideViHandling() }, customFontSizes, customSourceFixes);
       setPreview(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không thể áp dụng gợi ý.");
@@ -583,6 +772,20 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
                   {customEditsCount} câu tùy chỉnh
                 </span>
               )}
+              {sourceIssueUnits.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilter("source_issues");
+                    setTab("review");
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-300 font-semibold hover:bg-amber-100 transition-colors cursor-pointer"
+                  title="Xem các câu tiếng Việt gốc có lỗi gõ chính tả hoặc cụm viết tắt xưởng"
+                >
+                  <AlertTriangle className="w-3 h-3 text-amber-600" />
+                  <span>{sourceIssueUnits.length} lưu ý tiếng Việt nguồn</span>
+                </button>
+              )}
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">{report.fileName} · {report.totalSlides} slides · {report.totalUnits} đoạn văn</p>
           </div>
@@ -629,6 +832,100 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
             <button onClick={() => setAiAuditMsg("")} className="text-emerald-500 hover:text-emerald-700 ml-2">
               <X className="w-3.5 h-3.5" />
             </button>
+          </div>
+        )}
+
+        {sourceIssueUnits.length > 0 && (
+          <div className="mx-6 mt-2.5 px-4 py-2.5 rounded-2xl bg-amber-50/95 border border-amber-300/90 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+              <span>
+                Phát hiện <strong>{sourceIssueUnits.length}</strong> câu tiếng Việt nguồn có lỗi gõ hoặc viết tắt xưởng (hệ thống tự dịch đúng ý thay vì dịch sát từng chữ).
+              </span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {fixableSourceUnits.length > 0 && (
+                <button
+                  type="button"
+                  onClick={toggleAllSourceTypoFixes}
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold border transition-all cursor-pointer flex items-center gap-1 ${
+                    fixableSourceUnits.every((u) => customSourceFixes[u.id] !== undefined)
+                      ? "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700"
+                      : "bg-white text-amber-900 border-amber-400 hover:bg-amber-100"
+                  }`}
+                >
+                  {fixableSourceUnits.every((u) => customSourceFixes[u.id] !== undefined) ? (
+                    <>
+                      <Check className="w-3 h-3" />
+                      <span>Đã bật sửa {fixableSourceUnits.length} lỗi chính tả VI gốc</span>
+                    </>
+                  ) : (
+                    <>
+                      <Pencil className="w-3 h-3" />
+                      <span>Sửa luôn cả {fixableSourceUnits.length} lỗi chính tả VI gốc</span>
+                    </>
+                  )}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter("source_issues");
+                  setTab("review");
+                }}
+                className="px-3 py-1 rounded-full text-[11px] font-semibold bg-amber-900 text-white hover:bg-amber-800 transition-colors cursor-pointer"
+              >
+                Xem chi tiết ({sourceIssueUnits.length})
+              </button>
+            </div>
+          </div>
+        )}
+
+        {slideProjection.totalOrig > 0 && (
+          <div className="px-6 py-2 bg-slate-50/90 dark:bg-slate-900/70 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />
+                Dự kiến xuất:
+              </span>
+              <span className="font-mono font-bold text-slate-900 dark:text-white bg-white dark:bg-slate-800 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700">
+                {slideProjection.totalOrig} → {slideProjection.projectedTotal} slide
+              </span>
+              {slideProjection.duplicateCount > 0 && (
+                <span className="font-semibold text-orange-800 dark:text-orange-200 bg-orange-100/90 dark:bg-orange-950/60 border border-orange-300 dark:border-orange-700 px-2 py-0.5 rounded-full">
+                  +{slideProjection.duplicateCount} slide ISQ tách đôi (1 EN + 1 VI)
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setTab("slides")}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-sky-100/80 dark:bg-sky-950/50 text-sky-800 dark:text-sky-200 border border-sky-300/80 dark:border-sky-800 hover:bg-sky-200/70 cursor-pointer transition-colors"
+                title="Giữ 1 slide song ngữ (EN trên, bảo toàn VI gốc ở dưới)"
+              >
+                <span className="w-2 h-2 rounded-full bg-sky-500" />
+                <span>{slideProjection.bilingualCount} IPQC Song ngữ</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("slides")}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-orange-100/80 dark:bg-orange-950/50 text-orange-800 dark:text-orange-200 border border-orange-300/80 dark:border-orange-800 hover:bg-orange-200/70 cursor-pointer transition-colors"
+                title="Nhân đôi thành 1 slide thuần EN ở trên + 1 slide VI gốc ngay dưới"
+              >
+                <span className="w-2 h-2 rounded-full bg-orange-500" />
+                <span>{slideProjection.duplicateCount} ISQ Tách đôi</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setTab("slides")}
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full font-semibold bg-emerald-100/80 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border border-emerald-300/80 dark:border-emerald-800 hover:bg-emerald-200/70 cursor-pointer transition-colors"
+                title="Đã có cặp EN-VI sẵn hoặc đã chuẩn tiếng Anh — giữ nguyên, không nhân đôi thừa"
+              >
+                <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                <span>{slideProjection.keepCount} Giữ nguyên / Đã có cặp</span>
+              </button>
+            </div>
           </div>
         )}
 
@@ -743,7 +1040,7 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
               slidePairMap={slidePairMap}
               slideViHandling={slideViHandling}
               onSetSlideViHandling={(sNum, mode) => {
-                setSlideViHandling((prev) => ({ ...prev, [sNum]: mode }));
+                handleSetSlideMode(sNum, mode);
               }}
               onCustomFontSizesChange={(newSizes) => {
                 setCustomFontSizes((prev) => ({ ...prev, ...newSizes }));
@@ -792,6 +1089,67 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
                   Áp dụng khoảng slide
                 </button>
               </div>
+
+              {/* Thanh đổi kiểu hàng loạt cho các slide đang tích chọn */}
+              {(() => {
+                const selectedSlideNums = slideList.filter((sNum) =>
+                  (slideMap.get(sNum) || []).some((u) => selected.has(u.id))
+                );
+                const applyBulkMode = (mode: ViReferenceHandlingMode) => {
+                  const targets = selectedSlideNums.length > 0 ? selectedSlideNums : slideList;
+                  setSlideViHandling((prev) => {
+                    const next = { ...prev };
+                    for (const sNum of targets) next[sNum] = mode;
+                    return next;
+                  });
+                  if (mode === "keep") {
+                    const targetSet = new Set(targets);
+                    setSelected((prev) => {
+                      const next = new Set(prev);
+                      for (const u of report?.units || []) {
+                        if (u.location.slideIndex && targetSet.has(u.location.slideIndex)) {
+                          next.delete(u.id);
+                        }
+                      }
+                      return next;
+                    });
+                  }
+                };
+                return (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 text-[11px]">
+                    <span className="text-slate-600 dark:text-slate-300 font-medium">
+                      Đổi kiểu nhanh cho{" "}
+                      <strong className="text-slate-900 dark:text-white">
+                        {selectedSlideNums.length > 0 ? `${selectedSlideNums.length} slide đang chọn` : `tất cả ${slideList.length} slide`}
+                      </strong>
+                      :
+                    </span>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <button
+                        type="button"
+                        onClick={() => applyBulkMode("bilingual")}
+                        className="px-2.5 py-1 rounded-full font-semibold bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-300 cursor-pointer transition-colors"
+                      >
+                        IPQC Song ngữ (1 trang)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyBulkMode("duplicate")}
+                        className="px-2.5 py-1 rounded-full font-semibold bg-orange-50 hover:bg-orange-100 text-orange-800 border border-orange-300 cursor-pointer transition-colors"
+                      >
+                        ISQ Tách đôi (1 EN + 1 VI)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => applyBulkMode("keep")}
+                        className="px-2.5 py-1 rounded-full font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 cursor-pointer transition-colors"
+                      >
+                        Giữ nguyên
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Slide list */}
               <div className="space-y-2.5 max-h-[55vh] overflow-y-auto pr-1">
@@ -864,6 +1222,48 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
                                 <Presentation className="w-3 h-3 text-rose-500" />
                                 <span>Xem trực quan</span>
                               </button>
+                              {/* Công tắc 1 chạm chọn kiểu xuất Slide (Phương án A: IPQC Song ngữ / ISQ Tách đôi / Giữ nguyên) */}
+                              <div
+                                className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 text-[10px] shadow-2xs"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetSlideMode(slideNum, "bilingual")}
+                                  className={`px-2 py-0.5 rounded-full font-semibold transition-all cursor-pointer ${
+                                    getEffectiveSlideMode(slideNum) === "bilingual"
+                                      ? "bg-sky-600 text-white shadow-2xs"
+                                      : "text-slate-500 dark:text-slate-400 hover:text-sky-700 dark:hover:text-sky-300"
+                                  }`}
+                                  title="IPQC Song ngữ: giữ 1 slide (EN ở trên, bảo toàn VI gốc ở dưới)"
+                                >
+                                  IPQC Song ngữ
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetSlideMode(slideNum, "duplicate")}
+                                  className={`px-2 py-0.5 rounded-full font-semibold transition-all cursor-pointer ${
+                                    getEffectiveSlideMode(slideNum) === "duplicate"
+                                      ? "bg-orange-500 text-white shadow-2xs"
+                                      : "text-slate-500 dark:text-slate-400 hover:text-orange-700 dark:hover:text-orange-300"
+                                  }`}
+                                  title="ISQ Tách đôi: nhân đôi thành 1 slide thuần EN trên + 1 slide VI gốc ngay dưới"
+                                >
+                                  ISQ Tách đôi
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSetSlideMode(slideNum, "keep")}
+                                  className={`px-2 py-0.5 rounded-full font-semibold transition-all cursor-pointer ${
+                                    getEffectiveSlideMode(slideNum) === "keep"
+                                      ? "bg-emerald-600 text-white shadow-2xs"
+                                      : "text-slate-500 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300"
+                                  }`}
+                                  title="Giữ nguyên slide này (không dịch, không nhân đôi)"
+                                >
+                                  Giữ nguyên
+                                </button>
+                              </div>
                               {isViReferenceSlide ? (
                                 <div className="flex items-center gap-1.5 flex-wrap">
                                   <span className="text-[10px] px-2 py-0.5 rounded font-semibold bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 flex items-center gap-1">
@@ -1056,6 +1456,7 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
                                         <p className="text-slate-800 dark:text-slate-200 mt-0.5 break-words">
                                           {u.sourceText}
                                         </p>
+                                        {renderSourceIssueCard(u)}
                                         {u.location.isIsqReference && isChecked && (
                                           <div className="flex flex-wrap items-center justify-between gap-1.5 mt-1.5 px-2.5 py-1.5 rounded-md bg-amber-50/80 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-700/60 text-[11px] animate-in fade-in">
                                             <div className="flex items-center gap-1.5">
@@ -1324,6 +1725,7 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
               <Filter className="w-4 h-4 text-slate-400" />
               <select aria-label="Lọc trạng thái" className={button + " bg-transparent"} value={filter} onChange={(e) => setFilter(e.target.value)}>
                 <option value="attention">Các nhóm cần chú ý</option><option value="all">Tất cả nhóm phát hiện</option>
+                <option value="source_issues">Lỗi tiếng Việt nguồn / Viết tắt xưởng ({sourceIssueUnits.length})</option>
                 <option value="reuse">Các bản dịch có thể dùng lại</option>
                 {Object.entries(LABELS).map(([s, label]) => <option key={s} value={s}>{label}</option>)}
               </select>
@@ -1449,6 +1851,13 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
                   )}
 
                   <p className="text-xs text-slate-500 mt-2">{group.reason}</p>
+                  {members.some((m) => m.sourceIssues?.length) && (
+                    <div className="mt-2 space-y-1.5">
+                      {members.filter((m) => m.sourceIssues?.length).slice(0, 3).map((m) => (
+                        <div key={`top-src-${m.id}`}>{renderSourceIssueCard(m)}</div>
+                      ))}
+                    </div>
+                  )}
                   {group.variants && (
                     <table className="text-xs mt-3 w-full text-left">
                       <thead><tr><th>Bản dịch</th><th>Lần dùng</th><th>Slide</th></tr></thead>
@@ -1456,7 +1865,7 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
                     </table>
                   )}
 
-                  <details className="mt-3 text-xs">
+                  <details className="mt-3 text-xs" open={filter === "source_issues"}>
                     <summary className="cursor-pointer text-sky-600 font-medium hover:underline">
                       Xem vị trí và bằng chứng ({members.length})
                     </summary>
@@ -1506,6 +1915,7 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
                                 </div>
 
                                 <p className="whitespace-pre-line mt-0.5">{u.sourceText}</p>
+                                {renderSourceIssueCard(u)}
 
                                 {/* Unit inline editor */}
                                 {isEditingThisUnit ? (
@@ -1598,6 +2008,12 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
                   </span>
                 )}
               </div>
+              {activeSourceFixCount > 0 && (
+                <div className="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-700 text-xs text-amber-900 dark:text-amber-200 flex items-center gap-2">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                  <span>Kèm sửa <strong>{activeSourceFixCount}</strong> lỗi chính tả trên chữ tiếng Việt gốc trong file xuất ra.</span>
+                </div>
+              )}
               <p className="text-xs text-slate-600 dark:text-slate-400">Chỉ những vị trí liệt kê dưới đây sẽ thay đổi trên tài liệu PowerPoint.</p>
               <div className="max-h-52 overflow-auto space-y-2 text-xs">
                 {preview.map((id) => {
@@ -1709,6 +2125,11 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
                   · {customEditsCount} đoạn đã sửa thủ công (0 token AI)
                 </span>
               )}
+              {activeSourceFixCount > 0 && (
+                <span className="ml-2 px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 font-medium">
+                  · Sửa {activeSourceFixCount} lỗi tiếng Việt gốc
+                </span>
+              )}
               <span className="text-slate-400">· khoảng {Math.ceil(new Set(selectedMissing.map((u) => u.canonicalText)).size / 25)} yêu cầu AI</span>
               <button
                 type="button"
@@ -1740,26 +2161,26 @@ export function SmartAuditModal({ isOpen, onClose, auditReport, file, onTranslat
               >
                 Đóng
               </button>
-              {customEditsCount > 0 && (
+              {(customEditsCount > 0 || activeSourceFixCount > 0) && (
                 <button
                   type="button"
                   id="btn-apply-manual-edits-only"
                   className="px-4 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-all cursor-pointer flex items-center gap-1.5"
                   disabled={loading}
-                  onClick={() => onTranslateMissingOnly([], customEdits, { viHandlingMode, slideViHandling }, customFontSizes)}
-                  title="Chỉ áp dụng các câu bạn đã sửa thủ công vào file PPTX (0 token AI, không dịch các câu khác)"
+                  onClick={() => onTranslateMissingOnly([], customEdits, { viHandlingMode, slideViHandling: buildEffectiveSlideViHandling() }, customFontSizes, customSourceFixes)}
+                  title="Chỉ áp dụng các câu bạn đã sửa thủ công / sửa lỗi tiếng Việt gốc vào file PPTX (0 token AI)"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>Áp dụng câu đã sửa ({customEditsCount})</span>
+                  <span>Áp dụng sửa ({new Set([...Object.keys(customEdits), ...Object.keys(customSourceFixes)]).size})</span>
                 </button>
               )}
               <button
                 id="btn-translate-missing-only"
                 className="px-5 py-2 rounded-full bg-[#E60023] hover:bg-[#CC001F] text-white text-xs font-bold shadow-sm transition-all disabled:opacity-50 cursor-pointer"
-                disabled={loading || (!selectedMissing.length && customEditsCount === 0)}
-                onClick={() => onTranslateMissingOnly(selectedMissing.map((u) => u.id), customEdits, { viHandlingMode, slideViHandling }, customFontSizes)}
+                disabled={loading || (!selectedMissing.length && customEditsCount === 0 && activeSourceFixCount === 0)}
+                onClick={() => onTranslateMissingOnly(selectedMissing.map((u) => u.id), customEdits, { viHandlingMode, slideViHandling: buildEffectiveSlideViHandling() }, customFontSizes, customSourceFixes)}
               >
-                {loading ? "Đang xử lý..." : `Dịch & sửa phần chưa dịch (${selectedMissing.length + customEditsCount})`}
+                {loading ? "Đang xử lý..." : `Dịch & sửa phần chưa dịch (${new Set([...selectedMissing.map((u) => u.id), ...Object.keys(customEdits), ...Object.keys(customSourceFixes)]).size})`}
               </button>
             </div>
           </div>

@@ -2,10 +2,10 @@
   "gemini-3.5-flash-lite": {
     "model": "gemini-3.5-flash-lite",
     "dailyLimit": 500,
-    "used": 23,
-    "remaining": 477,
-    "retriesConsumed": 0,
-    "date": "2026-11-09"
+    "used": 19,
+    "remaining": 481,
+    "retriesConsumed": 2,
+    "date": "2026-12-09"
   },
   "gemini-3.1-flash-lite": {
     "model": "gemini-3.1-flash-lite",
@@ -13,6 +13,6 @@
     "used": 0,
     "remaining": 500,
     "retriesConsumed": 0,
-    "date": "2026-11-09"
+    "date": "2026-12-09"
   }
 }

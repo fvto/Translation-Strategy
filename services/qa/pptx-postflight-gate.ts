@@ -2,7 +2,7 @@ import JSZip from "jszip";
 import { hasViDiacritics } from "../terminology/sanitizer";
 import { normalizeSpiTerminology, normalizeInvertedNounPhrases, cleanTargetTerm } from "../translation/casing";
 import { polishSopText } from "../translation/sop-polisher";
-import { readIsqSlidePairs } from "../documents/pptx-slide-order";
+import { readExplicitIsqSlidePairs, readIsqSlidePairs } from "../documents/pptx-slide-order";
 import { db } from "../database/db";
 import { AirGappedTranslationProvider } from "../translation/offline";
 import { enforceTerminologyCompliance } from "../terminology/enforcer";
@@ -42,6 +42,10 @@ export interface PostFlightAuditReport {
 export interface PostFlightOptions {
   /** Unselected source paragraphs must survive every repair byte for byte. */
   protectedParagraphs?: Map<string, Set<string>>;
+  /** Exact slide paths rendered as EN-only ISQ slides during this translation run. */
+  isqEnPaths?: Set<string>;
+  /** When false (default in full PPTX translation), never overwrite slides with word-by-word offline dictionary output. */
+  allowOfflineViRepair?: boolean;
 }
 
 /**
@@ -64,7 +68,12 @@ export async function auditAndRepairPptxPostFlight(
 ): Promise<PostFlightAuditReport> {
   const zip = await JSZip.loadAsync(pptxBuffer);
   const isqPairs = await readIsqSlidePairs(zip);
-  const isqEnPaths = new Set(isqPairs.map((p) => p.en));
+  const explicitIsqPairs = await readExplicitIsqSlidePairs(zip);
+  // In ipqc_bilingual mode, only truly EN-only ISQ slides (explicitly duplicated or marked in ISQ metadata)
+  // should strip/translate remaining Vietnamese. Never run VI-leak overwrite on IPQC bilingual table slides!
+  const isqEnPaths = options.isqEnPaths
+    ? new Set([...options.isqEnPaths, ...explicitIsqPairs.map((p) => p.en)])
+    : new Set(isqPairs.map((p) => p.en));
   const isqViPaths = new Set(isqPairs.map((p) => p.vi));
   const issues: PostFlightIssue[] = [];
   let repairedCount = 0;
@@ -455,9 +464,10 @@ export async function auditAndRepairPptxPostFlight(
       return bodyXml;
     });
 
-    // 5. Audit & Clean Vietnamese Leaks on English slides (replace_en mode and ISQ top EN slides)
-    // Only applies if the target language is English!
-    if ((mode === "replace_en" || isqEnPaths.has(filename)) && targetLanguage.toLowerCase().startsWith("en")) {
+    // 5. Audit & Clean Vietnamese Leaks on English-only slides (replace_en mode and explicit ISQ top EN slides)
+    // CRITICAL: In ipqc_bilingual mode, in-place bilingual slides (EN on top, VI below) MUST preserve bottom VI text!
+    const isBilingualTableInBilingualMode = mode === "ipqc_bilingual" && /<a:tbl\b/i.test(xml) && !options.isqEnPaths?.has(filename);
+    if ((mode === "replace_en" || (isqEnPaths.has(filename) && !isBilingualTableInBilingualMode)) && targetLanguage.toLowerCase().startsWith("en")) {
       const pMatches = xml.match(/<a:p\b[\s\S]*?<\/a:p>/g) || [];
       for (const pXml of pMatches) {
         const rawRunTexts = Array.from(pXml.matchAll(/<a:t(?:\s[^>]*)?>([\s\S]*?)<\/a:t>/g), (m) => m[1]);
@@ -471,6 +481,19 @@ export async function auditAndRepairPptxPostFlight(
           .replace(/\s+/g, " ")
           .trim();
         if (hasViDiacritics(fullText) || isVietnameseText(fullText)) {
+          // Never overwrite real PPTX slides with offline word-by-word dictionary output when allowOfflineViRepair is false.
+          if (options.allowOfflineViRepair === false) {
+            if (fullText.length > 5) {
+              issues.push({
+                slide: filename,
+                type: "vi_leak",
+                message: `Phát hiện đoạn còn tiếng Việt trên slide thuần Anh (đã giữ nguyên để tránh dịch ghép từ sai nghĩa): "${fullText.slice(0, 60)}..."`,
+                targetText: fullText,
+                autoRepaired: false,
+              });
+            }
+            continue;
+          }
           // Auto-translate untranslated Vietnamese content using Glossary Review & Airgapped Provider
           // NEVER blindly delete paragraph XML into an empty string to avoid wiping manufacturing instructions!
           try {
@@ -480,7 +503,7 @@ export async function auditAndRepairPptxPostFlight(
             const enforced = enforceTerminologyCompliance(fullText, translated, glossary, "vi", "en");
             const candidate = enforced.text.trim();
 
-            if (candidate && !hasViDiacritics(candidate) && candidate.toLowerCase() !== fullText.toLowerCase()) {
+            if (candidate && !hasViDiacritics(candidate) && !isVietnameseText(candidate) && candidate.toLowerCase() !== fullText.toLowerCase()) {
               const repairedPXml = replaceParagraphTranslation(pXml, candidate, fullText);
               xml = xml.replace(pXml, () => repairedPXml);
               xmlModified = true;

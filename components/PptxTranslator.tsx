@@ -140,12 +140,23 @@ export const PptxTranslator: React.FC = () => {
   }, []);
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [postFlightWarning, setPostFlightWarning] = useState("");
+  const [fallbackNotice, setFallbackNotice] = useState("");
   const updatePostFlightWarning = (report: { passed?: boolean; untranslatedRemaining?: unknown[]; remainingCount?: number } | undefined) => {
     setPostFlightWarning(report?.passed === false ? `Hậu kiểm phát hiện ${report.untranslatedRemaining?.length ?? report.remainingCount ?? 0} đoạn còn cần xem lại. Nội dung được giữ để bạn chỉnh sửa; file chưa đạt kiểm tra hoàn chỉnh.` : "");
   };
   const checkDownloadedAudit = (response: Response) => {
     const passed = response.headers.get("X-Postflight-Passed");
     if (passed !== null) updatePostFlightWarning({ passed: passed === "true", remainingCount: Number(response.headers.get("X-Audit-Unhandled-Count") || 0) });
+    const fbHeader = response.headers.get("X-Translation-Fallback-Notice");
+    if (fbHeader) {
+      try {
+        setFallbackNotice(decodeURIComponent(fbHeader));
+      } catch {
+        setFallbackNotice(fbHeader);
+      }
+    } else {
+      setFallbackNotice("");
+    }
   };
   const [processingStatus, setProcessingStatus] = useState<string>("");
   const [progressInfo, setProgressInfo] = useState<TranslationProgressState | null>(null);
@@ -302,6 +313,7 @@ export const PptxTranslator: React.FC = () => {
     formData.append("action", "audit");
     formData.append("sourceLanguage", srcLang);
     formData.append("targetLanguage", tgtLang);
+    formData.append("provider", provider);
     formData.append("mode", mode);
 
     try {
@@ -333,7 +345,8 @@ export const PptxTranslator: React.FC = () => {
     unitIds: string[],
     customTranslations?: Record<string, string>,
     options?: ViHandlingOptions,
-    customFontSizes?: Record<string, number>
+    customFontSizes?: Record<string, number>,
+    customSourceFixes?: Record<string, string>
   ) => {
     if (!file || !auditReport) return;
     const formData = new FormData();
@@ -341,6 +354,7 @@ export const PptxTranslator: React.FC = () => {
     formData.append("action", "apply_audit");
     formData.append("sourceLanguage", srcLang);
     formData.append("targetLanguage", tgtLang);
+    formData.append("provider", provider);
     formData.append("mode", mode);
     formData.append("selectedUnitIds", JSON.stringify(unitIds));
     if (options?.viHandlingMode) {
@@ -360,6 +374,9 @@ export const PptxTranslator: React.FC = () => {
     }
     if (customFontSizes && Object.keys(customFontSizes).length > 0) {
       formData.append("customFontSizes", JSON.stringify(customFontSizes));
+    }
+    if (customSourceFixes && Object.keys(customSourceFixes).length > 0) {
+      formData.append("customSourceFixes", JSON.stringify(customSourceFixes));
     }
     const response = await fetch("/api/documents/translate-pptx", { method: "POST", body: formData });
     if (!response.ok) { const data = await response.json(); throw new Error(data.error || "Không thể áp dụng gợi ý."); }
@@ -389,6 +406,7 @@ export const PptxTranslator: React.FC = () => {
   const handleFileSelect = (selectedFile: File) => {
     setReviewSelection(null);
     setPostFlightWarning("");
+    setFallbackNotice("");
     if (!selectedFile.name.toLowerCase().endsWith(".pptx")) {
       alert("Vui lòng chọn file trình chiếu PowerPoint định dạng .pptx");
       return;
@@ -421,6 +439,7 @@ export const PptxTranslator: React.FC = () => {
       translateMissingOnly?: boolean;
       selectedUnitIds?: string[];
       customTranslations?: Record<string, string>;
+      customSourceFixes?: Record<string, string>;
       customFontSizes?: Record<string, number>;
       viRefAction?: string;
       slideViHandling?: Record<number, string>;
@@ -434,6 +453,7 @@ export const PptxTranslator: React.FC = () => {
 
     setIsProcessing(true);
     setErrorMessage(null);
+    setFallbackNotice("");
     setProgressInfo({
       stage: "extracting",
       percent: 8,
@@ -473,6 +493,9 @@ export const PptxTranslator: React.FC = () => {
       }
       if (options.customFontSizes && Object.keys(options.customFontSizes).length > 0) {
         formData.append("customFontSizes", JSON.stringify(options.customFontSizes));
+      }
+      if (options.customSourceFixes && Object.keys(options.customSourceFixes).length > 0) {
+        formData.append("customSourceFixes", JSON.stringify(options.customSourceFixes));
       }
       if (options.viRefAction) {
         formData.append("viRefAction", options.viRefAction);
@@ -547,6 +570,7 @@ export const PptxTranslator: React.FC = () => {
                   setProcessingStatus(payload.message);
                 } else if (eventType === "complete") {
                   updatePostFlightWarning(payload.postFlight);
+                  setFallbackNotice(payload.fallbackNotice || "");
                   if (payload.aiStudioMetrics) {
                     setAiStudioMetrics(payload.aiStudioMetrics);
                   } else {
@@ -605,6 +629,7 @@ export const PptxTranslator: React.FC = () => {
         // Fallback for non-streaming response
         const data = await res.json();
         updatePostFlightWarning(data.postFlight);
+        setFallbackNotice(data.fallbackNotice || "");
         if (!res.ok) {
           throw new Error(data.error || "Xử lý file PowerPoint thất bại");
         }
@@ -1487,6 +1512,12 @@ export const PptxTranslator: React.FC = () => {
           </div>
         )}
 
+        {fallbackNotice && (
+          <div role="alert" className="p-4 rounded-2xl bg-orange-50 border border-orange-300 text-orange-900 text-xs flex items-center gap-2 font-medium">
+            <AlertTriangle className="w-4 h-4 text-orange-600 shrink-0" />
+            <span>{fallbackNotice}</span>
+          </div>
+        )}
         {postFlightWarning && (
           <div role="status" className="p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-800 text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -2038,12 +2069,13 @@ export const PptxTranslator: React.FC = () => {
         auditReport={auditReport}
         file={file}
         onApplySuggestions={applyAuditSuggestions}
-        onTranslateMissingOnly={(selectedUnitIds, customTranslations, viOptions, customFontSizes) => {
+        onTranslateMissingOnly={(selectedUnitIds, customTranslations, viOptions, customFontSizes, customSourceFixes) => {
           setIsAuditModalOpen(false);
           executeAction("translate", {
             translateMissingOnly: true,
             selectedUnitIds,
             customTranslations,
+            customSourceFixes,
             customFontSizes,
             viRefAction: viOptions?.viHandlingMode,
             slideViHandling: viOptions?.slideViHandling,

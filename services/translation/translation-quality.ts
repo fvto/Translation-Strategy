@@ -4,7 +4,7 @@ import type { SmartAuditReport, TranslationAuditGroup } from "./smart-detector";
 import type { PostFlightAuditReport } from "../qa/pptx-postflight-gate";
 
 export interface TranslationQualityIssue {
-  type: "incomplete_instruction" | "check_if_required" | "incomplete_condition" | "missing_measurement" | "missing_restriction" | "unsupported_operation";
+  type: "incomplete_instruction" | "check_if_required" | "incomplete_condition" | "missing_measurement" | "missing_restriction" | "unsupported_operation" | "literal_mistranslation";
   message: string;
   unitId: string;
   sourceUnitId?: string;
@@ -55,14 +55,47 @@ export function checkInstructionQuality(source: string | undefined, target: stri
   if (/^check\s+if\s+(?:the\s+)?(?:real\s+temp|temperature)\s+\d+/i.test(body)) {
     add("incomplete_condition", "Sau Check if thiếu động từ to-be (VD: 'Check if real temp 80-90°C' -> cần dùng 'Check if actual temperature is 80-90°C').");
   }
-  if (!source) return issues;
-  const sourceBody = stripInstructionPrefix(source);
+  const hasLiteralAreaMistranslation = /\bcut(?:ting)?\s+(?:from|on|in|into)?\s*(?:the\s+)?(?:leather\s+)?areas?\s+to\s+(?:be\s+)?removed?\b/i.test(body);
+  if (!source) {
+    if (hasLiteralAreaMistranslation) {
+      add(
+        "literal_mistranslation",
+        'Bản dịch sát nghĩa đen ("areas to remove"): trong ngữ cảnh chặt da, cần dùng "rejected leather areas" / "rejected areas".'
+      );
+    }
+    return issues;
+  }
+  const nfcSource = source.normalize("NFC");
+  const sourceBody = stripInstructionPrefix(nfcSource);
   const inspection = /^kiểm\s+tra\b/iu.test(sourceBody) || /(?:^|\s)có\s+.+\s+không[?.!]?$/iu.test(sourceBody);
   if (inspection && !/^check\s+if\b/i.test(body) && !issues.some(i => i.type === "check_if_required")) add("check_if_required", "Câu kiểm tra chưa dùng Check if + chủ thể + động từ + điều kiện đầy đủ (tuyệt đối không dùng Check with).");
   const targetMeasures = new Set(measurements(target));
-  const missing = measurements(source).filter(value => !targetMeasures.has(value));
+  const missing = measurements(nfcSource).filter(value => !targetMeasures.has(value));
   if (missing.length) add("missing_measurement", `Thông số/dung sai trong nguồn chưa được giữ đúng: ${[...new Set(missing)].join(', ')}.`);
-  if (/không\s+(?:vượt|quá)|tối\s+đa/iu.test(source) && !/\b(?:not\s+exceed|no\s+more\s+than|at\s+most|maximum|up\s+to|within)\b|[≤<]=?/i.test(target)) add("missing_restriction", "Chưa xác nhận giới hạn tối đa trong câu EN; cần kiểm tra điều kiện chấp nhận.");
+  if (/không\s+(?:vượt|quá)|tối\s+đa/iu.test(nfcSource) && !/\b(?:not\s+exceed|no\s+more\s+than|at\s+most|maximum|up\s+to|within)\b|[≤<]=?/i.test(target)) add("missing_restriction", "Chưa xác nhận giới hạn tối đa trong câu EN; cần kiểm tra điều kiện chấp nhận.");
+  if (
+    /(?<![\p{L}\p{N}])(?:vùng|khu\s+vực|phần)\s+(?:da\s+)?(?:bị\s+|đã\s+đánh\s+dấu\s+)?loại\s+bỏ(?![\p{L}\p{N}])/iu.test(nfcSource) &&
+    /\b(?:leather\s+)?areas?\s+to\s+(?:be\s+)?removed?\b/i.test(target)
+  ) {
+    add(
+      "literal_mistranslation",
+      'Bản dịch sát nghĩa đen ("areas to remove"): cụm xưởng "vùng da loại bỏ" là vùng da đã bị đánh dấu loại bỏ, cần dùng "rejected leather areas" / "rejected areas".'
+    );
+  } else if (hasLiteralAreaMistranslation) {
+    add(
+      "literal_mistranslation",
+      'Bản dịch sát nghĩa đen ("areas to remove"): trong ngữ cảnh chặt da, cần dùng "rejected leather areas" / "rejected areas".'
+    );
+  }
+  if (
+    /(?<![\p{L}\p{N}])(?:hàng|sản\s+phẩm|liệu|nguyên\s+liệu|vật\s+liệu|bộ\s+vị)\s+(?:bị\s+)?loại\s+bỏ(?![\p{L}\p{N}])/iu.test(nfcSource) &&
+    /\b(?:goods|products?|materials?|components?|parts?)\s+to\s+(?:be\s+)?removed?\b/i.test(target)
+  ) {
+    add(
+      "literal_mistranslation",
+      'Bản dịch sát nghĩa đen ("... to remove"): cụm "... loại bỏ" trong QA xưởng mang nghĩa đã bị loại ("rejected ...").'
+    );
+  }
   if (modelSectionKey(source) && /^\s*[*•#]?\s*(?:đối\s+với|dành\s+cho|áp\s+dụng\s+cho)/iu.test(source) && /\bcutting\s+die\b/i.test(target) && !/dao|khuôn/iu.test(source)) add("unsupported_operation", "Tiêu đề VI chỉ phạm vi áp dụng theo model; EN thêm nội dung cutting die không có trong nguồn.");
   return issues;
 }

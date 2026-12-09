@@ -1,3 +1,4 @@
+import { compressPptxDownload, compressionHeaders, COMPRESSION_EXPOSE_HEADERS } from "@/services/documents/pptx-compression";
 import { NextRequest, NextResponse } from "next/server";
 import { pptxSessionStore } from "@/services/documents/pptx-session-store";
 import { pptxTranslatorService, PptxSlideData, formatSopFileName, PptxTranslationMode } from "@/services/documents/pptx-translator";
@@ -25,13 +26,16 @@ export async function GET(req: NextRequest) {
     }
 
     const downloadName = formatSopFileName(session.fileName, session.targetLanguage);
+    const compressed = await compressPptxDownload(session.translatedBuffer);
 
-    return new Response(session.translatedBuffer as any, {
+    return new Response(compressed.buffer as any, {
       status: 200,
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "Content-Disposition": buildContentDisposition(downloadName),
-        "Content-Length": session.translatedBuffer.length.toString(),
+        ...compressionHeaders(compressed.stats),
+        "Access-Control-Expose-Headers": COMPRESSION_EXPOSE_HEADERS,
+        "Cache-Control": "no-store",
       },
     });
   } catch (err: any) {
@@ -120,9 +124,11 @@ export async function POST(req: NextRequest) {
       (report) => { downloadAudit = { passed: report.passed, remainingCount: report.untranslatedRemaining?.length || 0, terminologyConflictCount: report.terminologyConsistency?.groups.length || 0, qualityIssueCount: report.translationQuality?.issues.length || 0 }; }
     );
 
+    const compressed = await compressPptxDownload(rebuiltBuffer);
+
     // If session exists, update it
     if (session) {
-      session.translatedBuffer = rebuiltBuffer;
+      session.translatedBuffer = compressed.buffer;
       session.slides = slides;
       session.mode = finalMode;
       pptxSessionStore.set(session.id, session);
@@ -147,17 +153,18 @@ export async function POST(req: NextRequest) {
 
     const downloadName = formatSopFileName(fileName, targetLanguage);
 
-    return new Response(rebuiltBuffer as any, {
+    return new Response(compressed.buffer as any, {
       status: 200,
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
         "Content-Disposition": buildContentDisposition(downloadName),
-        "Content-Length": rebuiltBuffer.length.toString(),
+        ...compressionHeaders(compressed.stats),
+        "Cache-Control": "no-store",
         "X-Postflight-Passed": String(downloadAudit?.passed ?? false),
         "X-Audit-Unhandled-Count": String(downloadAudit?.remainingCount ?? 0),
         "X-Translation-Quality-Issue-Count": String(downloadAudit?.qualityIssueCount ?? 0),
         "X-Terminology-Conflict-Count": String(downloadAudit?.terminologyConflictCount ?? 0),
-        "Access-Control-Expose-Headers": "X-Postflight-Passed, X-Audit-Unhandled-Count, X-Terminology-Conflict-Count, X-Translation-Quality-Issue-Count",
+        "Access-Control-Expose-Headers": `X-Postflight-Passed, X-Audit-Unhandled-Count, X-Terminology-Conflict-Count, X-Translation-Quality-Issue-Count, ${COMPRESSION_EXPOSE_HEADERS}`,
       },
     });
   } catch (err: any) {

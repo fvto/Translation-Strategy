@@ -195,6 +195,7 @@ export class DynamicDeckDetector {
       Math.min(...enIsqSlides.map((s) => s.slideIndex)) > Math.max(...viIsqSlides.map((s) => s.slideIndex));
 
     let interleavedPairCount = 0;
+    const interleavedPairIndices = new Set<number>();
     for (let i = 0; i < profiles.length - 1; i++) {
       const curr = profiles[i];
       const next = profiles[i + 1];
@@ -206,6 +207,8 @@ export class DynamicDeckDetector {
       const nextIsEn = next.viRatio <= 0.05 && next.enRatio >= 0.25;
       if ((currIsEn && nextIsVi) || (currIsVi && nextIsEn)) {
         interleavedPairCount++;
+        interleavedPairIndices.add(curr.slideIndex);
+        interleavedPairIndices.add(next.slideIndex);
         i++;
       }
     }
@@ -280,21 +283,25 @@ export class DynamicDeckDetector {
           // Non-ISQ (e.g. IPQC tables) kept in requested mode (e.g. ipqc_bilingual)
           targetSlideModes.set(p.slideIndex, requestedMode === "isq_duplicate" ? "ipqc_bilingual" : requestedMode);
         }
-      } else if (hasInterleavedPairs) {
+      } else if (hasInterleavedPairs && interleavedPairIndices.has(p.slideIndex)) {
         if (p.isDivider) {
           targetSlideModes.set(p.slideIndex, "keep_original");
         } else if (p.viRatio >= 0.2) {
-          // Pre-existing Vietnamese reference slide kept as-is
+          // Pre-existing Vietnamese reference slide in an already-paired EN/VI ISQ pair: keep as-is
           targetSlideModes.set(p.slideIndex, "keep_original");
         } else {
-          // Target English slide kept as-is if already English, or replace_en if needing repair
+          // Target English slide in an already-paired EN/VI ISQ pair: keep as-is if pure EN, or replace_en if needing repair
           targetSlideModes.set(p.slideIndex, p.viRatio <= 0.05 ? "keep_original" : "replace_en");
         }
       } else {
-        // Monolithic deck
+        // Monolithic deck or unpaired slides inside a partially-paired mixed deck:
+        // Unpaired VI ISQ slides get translated to pure EN on top (replace_en) + duplicated VI slide below via duplicateDeck;
+        // IPQC table slides remain in-place bilingual (EN on top, VI below).
+        const isPreHfpaIpqcTable = !p.isPostHfpa && p.hasTable && p.totalTexts > 15 &&
+          !/(?:^|[^a-z0-9])(?:isq|ctq|ctp|critical\s*to\s*(?:quality|process)|in-station\s*quality)(?:[^a-z0-9]|$)/i.test(p.title);
         if (p.isDivider) {
           targetSlideModes.set(p.slideIndex, "keep_original");
-        } else if (p.isIsq && (requestedMode === "ipqc_bilingual" || requestedMode === "isq_duplicate")) {
+        } else if (p.isIsq && !isPreHfpaIpqcTable && (requestedMode === "ipqc_bilingual" || requestedMode === "isq_duplicate")) {
           // In Ching Luh Option 1 (unified SOP):
           // ISQ slides are translated to pure English (replace_en) for the top slide,
           // while duplicateDeck generates the paired Vietnamese original slide below.

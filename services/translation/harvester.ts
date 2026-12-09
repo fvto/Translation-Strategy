@@ -48,8 +48,13 @@ export function harvestTerminologyFromSlides(
 ): HarvestResult {
   const existingTerms = db.getGlossaryReviewTerminology(sourceLanguage, targetLanguage);
   const existingSourceMap = new Map<string, string>();
+  const approvedSourceSet = new Set<string>();
   for (const t of existingTerms) {
-    existingSourceMap.set(t.sourceTerm.trim().toLowerCase(), t.targetTerm.trim().toLowerCase());
+    const k = t.sourceTerm.trim().toLowerCase();
+    existingSourceMap.set(k, t.targetTerm.trim().toLowerCase());
+    if (t.status === "approved") {
+      approvedSourceSet.add(k);
+    }
   }
 
   const candidateEntries: Omit<TerminologyEntry, "id" | "createdAt" | "updatedAt">[] = [];
@@ -115,6 +120,12 @@ export function harvestTerminologyFromSlides(
 
     const key = src.toLowerCase();
     if (seenInBatch.has(key)) return;
+
+    // Never overwrite or add competing variants for terms that already have an approved translation
+    if (approvedSourceSet.has(key)) {
+      skipped++;
+      return;
+    }
 
     // If identical term with identical translation already in DB, skip
     if (existingSourceMap.get(key) === tgt.toLowerCase()) {
@@ -204,8 +215,13 @@ export function harvestTerminologyFromAuditReport(
 ): HarvestResult {
   const existingTerms = db.getGlossaryReviewTerminology(sourceLanguage, targetLanguage);
   const existingSourceMap = new Map<string, string>();
+  const approvedSourceSet = new Set<string>();
   for (const t of existingTerms) {
-    existingSourceMap.set(t.sourceTerm.trim().toLowerCase(), t.targetTerm.trim().toLowerCase());
+    const k = t.sourceTerm.trim().toLowerCase();
+    existingSourceMap.set(k, t.targetTerm.trim().toLowerCase());
+    if (t.status === "approved") {
+      approvedSourceSet.add(k);
+    }
   }
 
   const candidateEntries: Omit<TerminologyEntry, "id" | "createdAt" | "updatedAt">[] = [];

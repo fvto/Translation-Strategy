@@ -2,7 +2,7 @@
 const nextConfig = {
   reactStrictMode: true,
   transpilePackages: ['lucide-react'],
-  serverExternalPackages: ['pdf-parse', 'xlsx', 'mammoth'],
+  serverExternalPackages: ['pdf-parse', 'xlsx', 'mammoth', 'sharp'],
   distDir: process.env.NEXT_BUILD_DIR || '.next',
   webpack: (config, { dev }) => {
     if (dev) {

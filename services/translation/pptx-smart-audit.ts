@@ -1,4 +1,4 @@
-import { refreshTranslationQuality, translationQualityGroups } from "./translation-quality";
+import { checkInstructionQuality, refreshTranslationQuality, translationQualityGroups } from "./translation-quality";
 import { bilingualScopes, structuralScopePairs, modelSectionKey, isInstructionFragment } from "./bilingual-alignment";
 import { DocumentTerminologyPlan, TerminologyObservation } from "../terminology/document-plan";
 import { detectTerminologyStage } from "./document-stage";
@@ -11,6 +11,7 @@ import { DocumentTranslationMemory, canonicalizeText } from "./document-tm";
 import { cleanTargetTerm } from "./casing";
 import { INTERNAL_SOP_EXAMPLES } from "./internal-sop";
 import { polishSopText } from "./sop-polisher";
+import { inspectVietnameseSource } from "./vi-source-inspector";
 import { isSafeTerminologyEntry } from "../terminology/safety";
 import { checkGlossaryTranslation } from "../terminology/audit-compliance";
 import { getAuditHistoryPairs } from "./translation-memory";
@@ -581,6 +582,9 @@ async function extractUnits(zip: JSZip): Promise<{ units: RawUnit[]; slides: num
         location: { partPath, containerId, slideIndex, shapeIndex: containerIndex + 1, paragraphIndex: index,
           isTitle: !isTableCell && (titleRanges.some((m) => offset >= m.index! && offset < m.index! + m[0].length) || Boolean(parentShape?.isTitle)),
           isTable: isTableCell,
+          tableId: parentShape?.tableId,
+          rowNumber: parentShape?.tableRow,
+          colNumber: parentShape?.tableCol,
           box: parentShape?.box },
       });
     }
@@ -1718,13 +1722,15 @@ export async function scanPptxTranslationIntelligence(
       } else if (sourceLang === "en" && targetLang === "vi" && auditTextForms(raw.text).tokens.length === 1) {
         unit.status = "REVIEW_REQUIRED"; unit.reason = "Từ đơn cần ngữ cảnh để chọn nghĩa phù hợp."; unit.confidence = 0.6;
       } else if (sourceLang === "vi" && targetLang === "en" && sourceEvidence(raw.text, sourceLang) && !isInspectionStatusLabel(raw.text) && !isShoeModelName(raw.text)) {
-        const matchedGlossary = matchTerminology(raw.text, glossary);
+        const wordCount = raw.text.trim().split(/\s+/).filter(Boolean).length;
+        const matchedGlossary = wordCount <= 6 ? matchTerminology(raw.text, glossary) : [];
         if (matchedGlossary.length > 0) {
           const airgapped = new AirGappedTranslationProvider();
           const translated = airgapped.translateVietnameseToEnglish(raw.text, glossary);
           const enforced = enforceTerminologyCompliance(raw.text, translated, glossary, sourceLang, targetLang);
           const candidate = enforced.text.trim();
-          if (candidate && !hasViDiacritics(candidate) && candidate.toLowerCase() !== raw.text.toLowerCase()) {
+          const qualityOk = checkInstructionQuality(raw.text, candidate).length === 0;
+          if (candidate && !hasViDiacritics(candidate) && !isVietnameseText(candidate) && qualityOk && candidate.toLowerCase() !== raw.text.toLowerCase()) {
             unit.suggestedTranslation = candidate;
             unit.status = "NEEDS_TRANSLATION";
             unit.confidence = 0.85;
@@ -1751,10 +1757,20 @@ export async function scanPptxTranslationIntelligence(
           ? "Gợi ý chưa tuân thủ glossary; cần dịch lại: " + unit.glossaryMismatches.map(m => `${m.sourceTerm} → ${m.expectedTarget}`).join("; ") + "."
           : "Gợi ý còn tiếng Việt; cần dịch lại sang tiếng Anh.";
       } else {
-        unit.suggestedTranslation = polishSopText(checked.text);
+        unit.suggestedTranslation = polishSopText(checked.text, { sourceText: raw.text });
         if (checked.corrections.length) {
           unit.glossaryCorrections = checked.corrections.map(({ sourceTerm, expectedTarget }) => ({ sourceTerm, expectedTarget }));
           unit.reason += " Đã sửa theo glossary: " + unit.glossaryCorrections.map(c => `${c.sourceTerm} → ${c.expectedTarget}`).join("; ") + ".";
+        }
+      }
+    }
+    // Layer 1: Inspect Vietnamese source text for typos, factory shorthand & grammar ambiguity
+    if (sourceLang === "vi" && sourceEvidence(raw.text, sourceLang)) {
+      const viCheck = inspectVietnameseSource(raw.text);
+      if (viCheck.issues.length > 0) {
+        unit.sourceIssues = viCheck.issues;
+        if (viCheck.hasFixableSourceTypo && viCheck.normalizedViText !== raw.text) {
+          unit.suggestedSourceFix = viCheck.normalizedViText;
         }
       }
     }
@@ -1838,15 +1854,71 @@ export async function scanPptxTranslationIntelligence(
       itemCount: viUnits.length,
     });
   }
+  const pairedLookup = new Map<number, { role: "en" | "vi"; partner: number }>();
+  for (const sp of slidePairs) {
+    pairedLookup.set(sp.enSlide, { role: "en", partner: sp.viSlide });
+    pairedLookup.set(sp.viSlide, { role: "vi", partner: sp.enSlide });
+  }
+
+  const slidePlan: import("./smart-detector").SlidePlanEntry[] = [];
+  for (let sIdx = 1; sIdx <= extracted.slides; sIdx++) {
+    const sUnits = units.filter((u) => u.location.slideIndex === sIdx);
+    const title = sUnits.find((u) => u.location.isTitle)?.sourceText?.trim() || sUnits.find((u) => u.sourceText.trim())?.sourceText?.trim() || `Slide ${sIdx}`;
+    const hasTable = sUnits.some((u) => Boolean(u.location.isTable));
+    const isIsq = sUnits.some((u) => Boolean(u.location.isIsq));
+    const pairInfo = pairedLookup.get(sIdx);
+    const isPaired = Boolean(pairInfo);
+    const needsCount = sUnits.filter((u) => u.selectedForTranslation || u.requiresTranslation).length;
+    const hasViContent = sUnits.some((u) => hasViDiacritics(u.sourceText) || isVietnameseText(u.sourceText));
+    const explicitIsqTitle = /(?:^|[^a-z0-9])(?:isq|ctq|ctp|critical\s*to\s*(?:quality|process)|in-station\s*quality)(?:[^a-z0-9]|$)/i.test(title);
+
+    let recommendedMode: import("./smart-detector").SlideAutoHandlingMode = "keep";
+    let reason = "Nội dung đã chuẩn tiếng Anh hoặc không cần dịch; giữ nguyên.";
+
+    if (isPaired) {
+      recommendedMode = "keep";
+      reason = pairInfo!.role === "vi"
+        ? `Đã có cặp ISQ với Slide ${pairInfo!.partner} (EN) — giữ nguyên slide VI tham chiếu, không nhân đôi thừa.`
+        : `Đã là trang EN trong cặp ISQ với Slide ${pairInfo!.partner} (VI) — giữ nguyên cấu trúc cặp.`;
+    } else if (hasTable && !explicitIsqTitle) {
+      if (needsCount > 0) {
+        recommendedMode = "bilingual";
+        reason = "Bảng IPQC song ngữ: chèn tiếng Anh ở trên, bảo toàn 100% tiếng Việt gốc ở dưới.";
+      } else {
+        recommendedMode = "keep";
+        reason = "Bảng IPQC đã đủ song ngữ; giữ nguyên.";
+      }
+    } else if (isIsq && (needsCount > 0 || hasViContent)) {
+      recommendedMode = "duplicate";
+      reason = "Slide ISQ / Sau HFPA còn tiếng Việt chưa có cặp: tự nhân đôi thành 1 slide thuần EN trên + 1 slide VI gốc dưới.";
+    } else if (needsCount > 0) {
+      recommendedMode = "bilingual";
+      reason = "Slide thường có nội dung cần dịch: giữ 1 slide song ngữ (EN trên, VI gốc dưới).";
+    }
+
+    slidePlan.push({
+      slideIndex: sIdx,
+      title,
+      recommendedMode,
+      reason,
+      hasTable,
+      isIsq,
+      isPaired,
+      pairedWithSlide: pairInfo?.partner,
+      needsTranslationCount: needsCount,
+    });
+  }
+
   const uniquePending = new Set(translatableMissing.filter((u) => !u.safeToApply && !["TM_REUSE", "LOCKED_TERMINOLOGY"].includes(u.status)).map((u) => u.canonicalText));
   return { fileName, fileType: "pptx", totalUnits: units.length, totalSlides: extracted.slides,
     alreadyTranslatedCount: count("ALREADY_TRANSLATED"), needsTranslationCount: pending.length, tmReusableCount: count("TM_REUSE"), lockedTerminologyCount: count("LOCKED_TERMINOLOGY"),
     untranslatedCount: units.filter((u) => u.requiresTranslation).length, translatableMissingCount: translatableMissing.length,
     nonTranslatableCount: count("NON_TRANSLATABLE"), mixedLanguageCount: count("MIXED_LANGUAGE"), possibleTranslationCount: count("POSSIBLE_TRANSLATION"), reviewRequiredCount: units.filter(unit => unit.status === "REVIEW_REQUIRED" || unit.qualityStatus === "review_required").length,
     suspiciousTranslationCount: count("SUSPICIOUS_TRANSLATION"), translationConflictCount: count("TRANSLATION_CONFLICT"),
+    sourceIssueCount: units.filter((u) => Boolean(u.sourceIssues?.length)).length,
     attentionCount: groups.filter((g) => !g.safeToApply).length, safeFixCount: units.filter((u) => u.safeToApply).length,
     affectedSlides: [...new Set(units.filter((u) => !["ALREADY_TRANSLATED", "NON_TRANSLATABLE"].includes(u.status)).map((u) => u.location.slideIndex!))].sort((a, b) => a - b),
-    estimatedGeminiRequests: Math.ceil(uniquePending.size / 25), units, groups, slidePairs, visualLayouts: extracted.visualLayouts, terminologyConsistency, translationQuality };
+    estimatedGeminiRequests: Math.ceil(uniquePending.size / 25), units, groups, slidePairs, slidePlan, visualLayouts: extracted.visualLayouts, terminologyConsistency, translationQuality };
 }
 
 /** Re-scan on the server and apply only the selected suggestions. Duplicates ISQ slides into EN and VI pairs. */

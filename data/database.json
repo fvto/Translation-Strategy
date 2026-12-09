@@ -2416,566 +2416,6 @@
       ]
     },
     {
-      "id": "term_ca56314f12e7",
-      "sourceTerm": "Polysemy_Test_1792652524210",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-22T07:02:04.269Z",
-      "updatedAt": "2026-10-22T07:02:04.269Z",
-      "editHistory": [
-        {
-          "id": "hist_60544037",
-          "timestamp": "2026-10-22T07:02:04.269Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_7b02b7e90597",
-      "sourceTerm": "Polysemy_Test_1792644015814",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-22T04:40:15.872Z",
-      "updatedAt": "2026-10-22T04:40:15.872Z",
-      "editHistory": [
-        {
-          "id": "hist_335f3ba5",
-          "timestamp": "2026-10-22T04:40:15.872Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_fc2e36d7ce05",
-      "sourceTerm": "Polysemy_Test_1792643697169",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-22T04:34:57.170Z",
-      "updatedAt": "2026-10-22T04:34:57.170Z",
-      "editHistory": [
-        {
-          "id": "hist_2b33369c",
-          "timestamp": "2026-10-22T04:34:57.170Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_4be001f2aecb",
-      "sourceTerm": "Polysemy_Test_1792640382785",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-22T03:39:42.849Z",
-      "updatedAt": "2026-10-22T03:39:42.849Z",
-      "editHistory": [
-        {
-          "id": "hist_73dc147f",
-          "timestamp": "2026-10-22T03:39:42.849Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_d9a2ed264c41",
-      "sourceTerm": "Polysemy_Test_1792639229946",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-22T03:20:29.946Z",
-      "updatedAt": "2026-10-22T03:20:29.946Z",
-      "editHistory": [
-        {
-          "id": "hist_5dfcd7c1",
-          "timestamp": "2026-10-22T03:20:29.946Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_2d8492b322b0",
-      "sourceTerm": "Polysemy_Test_1792636508762",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-22T02:35:08.762Z",
-      "updatedAt": "2026-10-22T02:35:08.762Z",
-      "editHistory": [
-        {
-          "id": "hist_1678bfc1",
-          "timestamp": "2026-10-22T02:35:08.762Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_e1b335ba446c",
-      "sourceTerm": "Polysemy_Test_1792631561858",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-22T01:12:41.915Z",
-      "updatedAt": "2026-10-22T01:12:41.915Z",
-      "editHistory": [
-        {
-          "id": "hist_cae81d79",
-          "timestamp": "2026-10-22T01:12:41.915Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_27aa203dfa4b",
-      "sourceTerm": "Polysemy_Test_1792631561858",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-22T01:12:41.859Z",
-      "updatedAt": "2026-10-22T01:12:41.859Z",
-      "editHistory": [
-        {
-          "id": "hist_dd9d41e2",
-          "timestamp": "2026-10-22T01:12:41.859Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_77f1be44a43d",
-      "sourceTerm": "Polysemy_Test_1792578079764",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-21T10:21:19.764Z",
-      "updatedAt": "2026-10-21T10:21:19.764Z",
-      "editHistory": [
-        {
-          "id": "hist_d29fb6e6",
-          "timestamp": "2026-10-21T10:21:19.764Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_f9423ff75093",
-      "sourceTerm": "Polysemy_Test_1792568941787",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-21T07:49:01.787Z",
-      "updatedAt": "2026-10-21T07:49:01.787Z",
-      "editHistory": [
-        {
-          "id": "hist_1c4c8a7b",
-          "timestamp": "2026-10-21T07:49:01.787Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_3f6620c0f5ae",
-      "sourceTerm": "Polysemy_Test_1792555157447",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-21T03:59:17.495Z",
-      "updatedAt": "2026-10-21T03:59:17.495Z",
-      "editHistory": [
-        {
-          "id": "hist_e10e8826",
-          "timestamp": "2026-10-21T03:59:17.495Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_ca5b090ad7fd",
-      "sourceTerm": "Polysemy_Test_1792554797658",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-21T03:53:17.709Z",
-      "updatedAt": "2026-10-21T03:53:17.709Z",
-      "editHistory": [
-        {
-          "id": "hist_c0fc38d6",
-          "timestamp": "2026-10-21T03:53:17.709Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_ac322e553d44",
-      "sourceTerm": "Polysemy_Test_1792547287427",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-21T01:48:07.493Z",
-      "updatedAt": "2026-10-21T01:48:07.493Z",
-      "editHistory": [
-        {
-          "id": "hist_eabfde02",
-          "timestamp": "2026-10-21T01:48:07.493Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_7b56afc17d35",
-      "sourceTerm": "Polysemy_Test_1792487605630",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T09:13:25.703Z",
-      "updatedAt": "2026-10-20T09:13:25.703Z",
-      "editHistory": [
-        {
-          "id": "hist_6905ed90",
-          "timestamp": "2026-10-20T09:13:25.703Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_04857fd3a137",
-      "sourceTerm": "Polysemy_Test_1792486235667",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T08:50:35.667Z",
-      "updatedAt": "2026-10-20T08:50:35.667Z",
-      "editHistory": [
-        {
-          "id": "hist_2a9f6aeb",
-          "timestamp": "2026-10-20T08:50:35.667Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_f31d0f686f5b",
-      "sourceTerm": "Polysemy_Test_1792486131654",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T08:48:51.654Z",
-      "updatedAt": "2026-10-20T08:48:51.654Z",
-      "editHistory": [
-        {
-          "id": "hist_4be03372",
-          "timestamp": "2026-10-20T08:48:51.654Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_23a9173b00d2",
-      "sourceTerm": "Polysemy_Test_1792481863435",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T07:37:43.482Z",
-      "updatedAt": "2026-10-20T07:37:43.482Z",
-      "editHistory": [
-        {
-          "id": "hist_972808e4",
-          "timestamp": "2026-10-20T07:37:43.482Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_113c22928fdb",
-      "sourceTerm": "Polysemy_Test_1792481498193",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T07:31:38.258Z",
-      "updatedAt": "2026-10-20T07:31:38.258Z",
-      "editHistory": [
-        {
-          "id": "hist_de1b8480",
-          "timestamp": "2026-10-20T07:31:38.258Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_2df8bd059dc0",
-      "sourceTerm": "Polysemy_Test_1792480036152",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T07:07:16.188Z",
-      "updatedAt": "2026-10-20T07:07:16.188Z",
-      "editHistory": [
-        {
-          "id": "hist_5cc3758f",
-          "timestamp": "2026-10-20T07:07:16.188Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_d25d49a06d12",
-      "sourceTerm": "Polysemy_Test_1792476745165",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T06:12:25.165Z",
-      "updatedAt": "2026-10-20T06:12:25.165Z",
-      "editHistory": [
-        {
-          "id": "hist_6af195f7",
-          "timestamp": "2026-10-20T06:12:25.165Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
       "id": "term_7d566bd13c70",
       "sourceTerm": "May rút mũi",
       "targetTerm": "Gathering stitching",
@@ -3049,118 +2489,6 @@
           "action": "updated",
           "changes": [],
           "note": "Cập nhật dữ liệu từ lần nhập mới"
-        }
-      ]
-    },
-    {
-      "id": "term_9b1e6403d88d",
-      "sourceTerm": "Polysemy_Test_1792466712416",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T03:25:12.472Z",
-      "updatedAt": "2026-10-20T03:25:12.472Z",
-      "editHistory": [
-        {
-          "id": "hist_a0b48045",
-          "timestamp": "2026-10-20T03:25:12.472Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_07338557561e",
-      "sourceTerm": "Polysemy_Test_1792466168787",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T03:16:08.787Z",
-      "updatedAt": "2026-10-20T03:16:08.787Z",
-      "editHistory": [
-        {
-          "id": "hist_7c5caa63",
-          "timestamp": "2026-10-20T03:16:08.787Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_8c7530a62d7c",
-      "sourceTerm": "Polysemy_Test_1792462735665",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-20T02:18:55.715Z",
-      "updatedAt": "2026-10-20T02:18:55.715Z",
-      "editHistory": [
-        {
-          "id": "hist_a9975768",
-          "timestamp": "2026-10-20T02:18:55.715Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_59d87f3e63cc",
-      "sourceTerm": "Polysemy_Test_1792400520948",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-19T09:02:00.996Z",
-      "updatedAt": "2026-10-19T09:02:00.996Z",
-      "editHistory": [
-        {
-          "id": "hist_7850da52",
-          "timestamp": "2026-10-19T09:02:00.996Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
         }
       ]
     },
@@ -3441,34 +2769,6 @@
       ]
     },
     {
-      "id": "term_165abc7c8bed",
-      "sourceTerm": "Polysemy_Test_1792228404163",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-17T09:13:24.164Z",
-      "updatedAt": "2026-10-17T09:13:24.164Z",
-      "editHistory": [
-        {
-          "id": "hist_ddabc20a",
-          "timestamp": "2026-10-17T09:13:24.164Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
       "id": "term_afcc89589720",
       "sourceTerm": "Kiểm tra keo dán",
       "targetTerm": "Cement application inspection",
@@ -3491,34 +2791,6 @@
           "id": "hist_b5f90ec8",
           "timestamp": "2026-10-16T07:16:43.086Z",
           "editedBy": "system",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
-        }
-      ]
-    },
-    {
-      "id": "term_999e30aee6d1",
-      "sourceTerm": "Polysemy_Test_1792123989455",
-      "targetTerm": "ý nghĩa thứ hai",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-16T04:13:09.520Z",
-      "updatedAt": "2026-10-16T04:13:09.520Z",
-      "editHistory": [
-        {
-          "id": "hist_4c680ac4",
-          "timestamp": "2026-10-16T04:13:09.520Z",
-          "editedBy": "test@local",
           "action": "created",
           "note": "Khởi tạo thuật ngữ ban đầu"
         }
@@ -3595,34 +2867,6 @@
           "editedBy": "Auto-Harvester",
           "action": "auto_harvested",
           "note": "Tự động trích xuất từ tài liệu"
-        }
-      ]
-    },
-    {
-      "id": "term_b76beea286cb",
-      "sourceTerm": "Polysemy_Test_1792045358255",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-15T06:22:38.255Z",
-      "updatedAt": "2026-10-15T06:22:38.255Z",
-      "editHistory": [
-        {
-          "id": "hist_d68bcdf6",
-          "timestamp": "2026-10-15T06:22:38.255Z",
-          "editedBy": "test@local",
-          "action": "created",
-          "note": "Khởi tạo thuật ngữ ban đầu"
         }
       ]
     },
@@ -4252,14 +3496,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-06T01:14:11.334Z",
-      "updatedAt": "2026-10-08T02:37:15.336Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_16db2537",
@@ -4302,14 +3546,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
       "category": "Lỗi chất lượng (Defect)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.95,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-06T01:14:11.334Z",
-      "updatedAt": "2026-10-08T02:37:15.307Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_c2d5de9e",
@@ -4352,14 +3596,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA IPQC- ISQ Manual -VN.pptx",
       "category": "Lỗi chất lượng (Defect)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA IPQC- ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.95,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-07T01:11:18.209Z",
-      "updatedAt": "2026-10-08T02:37:15.271Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_f4bebed3",
@@ -4436,14 +3680,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA IPQC- ISQ Manual -VN.pptx",
       "category": "Lỗi chất lượng (Defect)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA IPQC- ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.95,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-07T01:11:18.209Z",
-      "updatedAt": "2026-10-08T02:37:15.128Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_cb55912c",
@@ -4520,14 +3764,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA IPQC- ISQ Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA IPQC- ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-07T01:49:28.030Z",
-      "updatedAt": "2026-10-08T02:37:15.014Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_b084725b",
@@ -4712,14 +3956,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-07T04:52:18.478Z",
-      "updatedAt": "2026-10-08T02:37:14.865Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_d82fa131",
@@ -4754,14 +3998,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
       "category": "Lỗi chất lượng (Defect)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.95,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-07T06:11:02.773Z",
-      "updatedAt": "2026-10-08T02:37:14.832Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_66205a4b",
@@ -4838,14 +4082,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
       "category": "Lỗi chất lượng (Defect)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.95,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-07T06:11:02.773Z",
-      "updatedAt": "2026-10-08T02:37:14.773Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_1e045899",
@@ -4954,14 +4198,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-07T09:50:10.436Z",
-      "updatedAt": "2026-10-08T02:37:14.651Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_58c59606",
@@ -4996,14 +4240,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
       "category": "Lỗi chất lượng (Defect)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.95,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-07T09:50:10.436Z",
-      "updatedAt": "2026-10-08T02:37:14.616Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_58152112",
@@ -5212,14 +4456,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-06T01:14:11.334Z",
-      "updatedAt": "2026-10-08T02:37:14.482Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_6388b2b8",
@@ -5654,14 +4898,14 @@
       "context": "SOP: HO26 NIKE CPFM AIR FLEA 1QA IPQC manual-EN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "HO26 NIKE CPFM AIR FLEA 1QA IPQC manual-EN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "SmartAudit-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-08T02:24:37.347Z",
-      "updatedAt": "2026-10-08T02:37:14.051Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_cee318c7",
@@ -5696,14 +4940,14 @@
       "context": "SOP: HO26 NIKE CPFM AIR FLEA 1QA IPQC manual-EN.pptx",
       "category": "Tiêu chuẩn CTQ",
       "sourceDocument": "HO26 NIKE CPFM AIR FLEA 1QA IPQC manual-EN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.96,
       "createdBy": "SmartAudit-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-08T02:24:37.347Z",
-      "updatedAt": "2026-10-08T02:37:14.015Z",
+      "updatedAt": "2026-12-08T02:02:43.086Z",
       "editHistory": [
         {
           "id": "hist_c81625d2",
@@ -5881,7 +5125,7 @@
     {
       "id": "term_c5b0134e1450",
       "sourceTerm": "Ép nosew mặt trước",
-      "targetTerm": "Press nosew vamp",
+      "targetTerm": "Press no-sew vamp",
       "sourceLanguage": "vi",
       "targetLanguage": "en",
       "definition": "Đề xuất thuật ngữ chuyên ngành từ tài liệu FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
@@ -5895,7 +5139,7 @@
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-01T02:16:16.548Z",
-      "updatedAt": "2026-10-07T09:50:10.436Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_40ab1adb",
@@ -5960,14 +5204,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA ISQ manual-EN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.95,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-02T09:45:21.059Z",
-      "updatedAt": "2026-10-07T09:50:10.436Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_7d5c3a8a",
@@ -6065,14 +5309,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA ISQ Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-05T09:08:58.752Z",
-      "updatedAt": "2026-10-07T09:50:10.436Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_c8fffd5d",
@@ -6513,14 +5757,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-05T09:39:55.629Z",
-      "updatedAt": "2026-10-05T09:41:19.935Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_4632cea8",
@@ -6865,14 +6109,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-05T09:08:58.752Z",
-      "updatedAt": "2026-10-05T09:31:12.852Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_0ef0a7cf",
@@ -7778,14 +7022,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA IPQC- ISQ Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-05T03:33:04.497Z",
-      "updatedAt": "2026-10-05T09:00:19.614Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_34c62336",
@@ -7899,7 +7143,7 @@
     {
       "id": "term_21ebd593e795",
       "sourceTerm": "Nosew hở keo",
-      "targetTerm": "Nosew bond gap",
+      "targetTerm": "No-sew bond gap",
       "sourceLanguage": "vi",
       "targetLanguage": "en",
       "definition": "Đề xuất thuật ngữ chuyên ngành từ tài liệu FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
@@ -7913,7 +7157,7 @@
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-05T08:47:26.999Z",
-      "updatedAt": "2026-10-05T09:00:09.554Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_23d757b2",
@@ -7991,14 +7235,14 @@
       "context": "SOP: FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
       "category": "Quy trình (Process)",
       "sourceDocument": "FA25 NIKE SB ZOOM NYJAH 4 QA IPQC Manual -VN.pptx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 1,
       "confidence": 0.98,
       "createdBy": "Auto-Harvester",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-10-05T08:47:26.999Z",
-      "updatedAt": "2026-10-05T08:59:29.566Z",
+      "updatedAt": "2026-12-08T02:32:21.745Z",
       "editHistory": [
         {
           "id": "hist_5e65bac4",
@@ -8508,25 +7752,6 @@
       "version": "v1.0",
       "createdAt": "2026-10-05T08:21:02.972Z",
       "updatedAt": "2026-10-05T08:21:02.973Z"
-    },
-    {
-      "id": "term_a507205e3115",
-      "sourceTerm": "Polysemy_Test_1791188371012",
-      "targetTerm": "ý nghĩa thứ nhất",
-      "sourceLanguage": "en",
-      "targetLanguage": "vi",
-      "definition": null,
-      "context": null,
-      "category": null,
-      "sourceDocument": null,
-      "status": "approved",
-      "priority": 1,
-      "confidence": 1,
-      "createdBy": "test@local",
-      "approvedBy": null,
-      "version": "v1.0",
-      "createdAt": "2026-10-05T08:19:31.013Z",
-      "updatedAt": "2026-10-05T08:19:31.013Z"
     },
     {
       "id": "term_e85f5c9f65e5",
@@ -10162,7 +9387,7 @@
     {
       "id": "term_footwear_022",
       "sourceTerm": "không hở keo nosew",
-      "targetTerm": "no nosew bond gap",
+      "targetTerm": "no no-sew bond gap",
       "sourceLanguage": "vi",
       "targetLanguage": "en",
       "definition": null,
@@ -10176,7 +9401,7 @@
       "approvedBy": null,
       "version": "v1.0",
       "createdAt": "2026-10-01T01:02:33.470Z",
-      "updatedAt": "2026-10-01T01:02:33.470Z"
+      "updatedAt": "2026-12-08T02:32:21.745Z"
     },
     {
       "id": "term_94369e187a5b",
@@ -11176,14 +10401,14 @@
       "context": "Stitching Stage Footwear Standard",
       "category": "Stitching",
       "sourceDocument": "Cuu-am-chan-kinh.xlsx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 2,
       "confidence": 0.95,
       "createdBy": "anonymous@secure.local",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-09-28T01:23:35.772Z",
-      "updatedAt": "2026-09-28T01:38:37.780Z"
+      "updatedAt": "2026-12-08T02:32:21.745Z"
     },
     {
       "id": "term_46ecef5046ee",
@@ -14539,14 +13764,14 @@
       "context": "QA Stage Footwear Standard",
       "category": "QA",
       "sourceDocument": "Cuu-am-chan-kinh.xlsx",
-      "status": "approved",
+      "status": "quarantined",
       "priority": 2,
       "confidence": 0.95,
       "createdBy": "anonymous@secure.local",
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-09-28T01:23:35.772Z",
-      "updatedAt": "2026-09-28T01:38:33.442Z"
+      "updatedAt": "2026-12-08T02:32:21.745Z"
     },
     {
       "id": "term_057f9dca93cf",
@@ -15406,7 +14631,7 @@
     {
       "id": "term_569641621d96",
       "sourceTerm": "nosew bubble",
-      "targetTerm": "nosew bao không",
+      "targetTerm": "no-sew bao không",
       "sourceLanguage": "en",
       "targetLanguage": "vi",
       "definition": null,
@@ -15420,7 +14645,7 @@
       "approvedBy": "reviewer@secure.local",
       "version": "v1.0",
       "createdAt": "2026-09-28T01:23:35.772Z",
-      "updatedAt": "2026-09-28T01:38:32.575Z"
+      "updatedAt": "2026-12-08T02:32:21.745Z"
     },
     {
       "id": "term_deb9f674fcaf",
@@ -24265,9 +23490,282 @@
           "note": "Tự động trích xuất từ tài liệu"
         }
       ]
+    },
+    {
+      "id": "term_eb837416740f",
+      "sourceTerm": "Xỏ dây giày (khâu may)",
+      "targetTerm": "Lacing (stitching (stitching heel))",
+      "sourceLanguage": "vi",
+      "targetLanguage": "en",
+      "definition": "Đề xuất thuật ngữ chuyên ngành từ tài liệu FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+      "context": "SOP: FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+      "category": "Quy trình (Process)",
+      "sourceDocument": "FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+      "status": "approved",
+      "priority": 1,
+      "confidence": 0.98,
+      "createdBy": "Auto-Harvester",
+      "approvedBy": "reviewer@secure.local",
+      "version": "v1.0",
+      "createdAt": "2026-12-08T04:04:40.056Z",
+      "updatedAt": "2026-12-09T02:45:05.411Z",
+      "editHistory": [
+        {
+          "id": "hist_31edfe17",
+          "timestamp": "2026-12-09T02:45:05.411Z",
+          "editedBy": "reviewer@secure.local",
+          "action": "status_changed",
+          "changes": [
+            {
+              "field": "status",
+              "oldValue": "review",
+              "newValue": "approved"
+            }
+          ],
+          "note": "Thay đổi trạng thái từ 'review' sang 'approved'"
+        },
+        {
+          "id": "hist_6dc4307b",
+          "timestamp": "2026-12-08T04:04:40.056Z",
+          "editedBy": "Auto-Harvester",
+          "action": "auto_harvested",
+          "note": "Tự động trích xuất từ tài liệu"
+        }
+      ]
+    },
+    {
+      "id": "term_8e1786753e5f",
+      "sourceTerm": "May gót/ô dê/ mudguard",
+      "targetTerm": "Stitching heel/eyestay/mudguard",
+      "sourceLanguage": "vi",
+      "targetLanguage": "en",
+      "definition": "Đề xuất thuật ngữ chuyên ngành từ tài liệu FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+      "context": "SOP: FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+      "category": "Quy trình (Process)",
+      "sourceDocument": "FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+      "status": "approved",
+      "priority": 1,
+      "confidence": 0.98,
+      "createdBy": "Auto-Harvester",
+      "approvedBy": "reviewer@secure.local",
+      "version": "v1.0",
+      "createdAt": "2026-12-08T04:04:40.056Z",
+      "updatedAt": "2026-12-09T02:45:05.025Z",
+      "editHistory": [
+        {
+          "id": "hist_7eb9a9a3",
+          "timestamp": "2026-12-09T02:45:05.025Z",
+          "editedBy": "reviewer@secure.local",
+          "action": "status_changed",
+          "changes": [
+            {
+              "field": "status",
+              "oldValue": "review",
+              "newValue": "approved"
+            }
+          ],
+          "note": "Thay đổi trạng thái từ 'review' sang 'approved'"
+        },
+        {
+          "id": "hist_c9b16168",
+          "timestamp": "2026-12-08T04:04:40.056Z",
+          "editedBy": "Auto-Harvester",
+          "action": "auto_harvested",
+          "note": "Tự động trích xuất từ tài liệu"
+        }
+      ]
+    },
+    {
+      "id": "term_b98d988dc492",
+      "sourceTerm": "Cách biên đều 1",
+      "targetTerm": "Margin 1",
+      "sourceLanguage": "vi",
+      "targetLanguage": "en",
+      "definition": "Đề xuất thuật ngữ chuyên ngành từ tài liệu FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+      "context": "SOP: FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+      "category": "Lỗi chất lượng (Defect)",
+      "sourceDocument": "FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+      "status": "approved",
+      "priority": 1,
+      "confidence": 0.95,
+      "createdBy": "Auto-Harvester",
+      "approvedBy": "reviewer@secure.local",
+      "version": "v1.0",
+      "createdAt": "2026-12-08T04:04:40.056Z",
+      "updatedAt": "2026-12-09T02:45:05.125Z",
+      "editHistory": [
+        {
+          "id": "hist_7564743f",
+          "timestamp": "2026-12-09T02:45:05.125Z",
+          "editedBy": "reviewer@secure.local",
+          "action": "status_changed",
+          "changes": [
+            {
+              "field": "status",
+              "oldValue": "review",
+              "newValue": "approved"
+            }
+          ],
+          "note": "Thay đổi trạng thái từ 'review' sang 'approved'"
+        },
+        {
+          "id": "hist_5cf999be",
+          "timestamp": "2026-12-08T04:04:40.056Z",
+          "editedBy": "Auto-Harvester",
+          "action": "auto_harvested",
+          "note": "Tự động trích xuất từ tài liệu"
+        }
+      ]
     }
   ],
   "auditLogs": [
+    {
+      "id": "log_1796784305433_c7f0bfee",
+      "timestamp": "2026-12-09T02:45:05.433Z",
+      "userId": "reviewer",
+      "userEmail": "reviewer@secure.local",
+      "operation": "TERMINOLOGY_APPROVED",
+      "documentId": null,
+      "status": "SUCCESS",
+      "durationMs": 3,
+      "errorCode": null,
+      "details": {
+        "termId": "term_eb837416740f",
+        "status": "approved"
+      }
+    },
+    {
+      "id": "log_1796784305149_67f7a7ec",
+      "timestamp": "2026-12-09T02:45:05.150Z",
+      "userId": "reviewer",
+      "userEmail": "reviewer@secure.local",
+      "operation": "TERMINOLOGY_APPROVED",
+      "documentId": null,
+      "status": "SUCCESS",
+      "durationMs": 3,
+      "errorCode": null,
+      "details": {
+        "termId": "term_b98d988dc492",
+        "status": "approved"
+      }
+    },
+    {
+      "id": "log_1796784305086_9f5c6d8f",
+      "timestamp": "2026-12-09T02:45:05.087Z",
+      "userId": "reviewer",
+      "userEmail": "reviewer@secure.local",
+      "operation": "TERMINOLOGY_APPROVED",
+      "documentId": null,
+      "status": "SUCCESS",
+      "durationMs": 3,
+      "errorCode": null,
+      "details": {
+        "termId": "term_8e1786753e5f",
+        "status": "approved"
+      }
+    },
+    {
+      "id": "log_1796702679994_1c451c40",
+      "timestamp": "2026-12-08T04:04:39.995Z",
+      "userId": "anonymous",
+      "userEmail": "anonymous@secure.local",
+      "operation": "PPTX_TRANSLATED",
+      "documentId": null,
+      "status": "WARNING",
+      "durationMs": 523475,
+      "errorCode": null,
+      "details": {
+        "fileName": "FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+        "totalSlides": 187,
+        "totalParagraphs": 4088,
+        "totalImagesProtected": 685,
+        "imagesSentToAi": 0,
+        "sourceLanguage": "vi",
+        "targetLanguage": "en"
+      }
+    },
+    {
+      "id": "log_1796697824288_43f04a58",
+      "timestamp": "2026-12-08T02:43:44.289Z",
+      "userId": "anonymous",
+      "userEmail": "anonymous@secure.local",
+      "operation": "PPTX_TRANSLATED",
+      "documentId": null,
+      "status": "WARNING",
+      "durationMs": 205558,
+      "errorCode": null,
+      "details": {
+        "fileName": "HO26 JORDAN SPIZIKE LOW (PS-TD) QA IPQC-ISQ manual-EN._.pptx",
+        "totalSlides": 55,
+        "totalParagraphs": 1570,
+        "totalImagesProtected": 201,
+        "imagesSentToAi": 0,
+        "sourceLanguage": "vi",
+        "targetLanguage": "en"
+      }
+    },
+    {
+      "id": "log_1796696529885_aeda4980",
+      "timestamp": "2026-12-08T02:22:09.885Z",
+      "userId": "anonymous",
+      "userEmail": "anonymous@secure.local",
+      "operation": "PPTX_TRANSLATED",
+      "documentId": null,
+      "status": "WARNING",
+      "durationMs": 213136,
+      "errorCode": null,
+      "details": {
+        "fileName": "HO26 JORDAN SPIZIKE LOW (PS-TD) QA IPQC-ISQ manual-EN._.pptx",
+        "totalSlides": 55,
+        "totalParagraphs": 1570,
+        "totalImagesProtected": 201,
+        "imagesSentToAi": 0,
+        "sourceLanguage": "vi",
+        "targetLanguage": "en"
+      }
+    },
+    {
+      "id": "log_1796694334947_e5af5958",
+      "timestamp": "2026-12-08T01:45:34.947Z",
+      "userId": "anonymous",
+      "userEmail": "anonymous@secure.local",
+      "operation": "PPTX_TRANSLATED",
+      "documentId": null,
+      "status": "WARNING",
+      "durationMs": 155609,
+      "errorCode": null,
+      "details": {
+        "fileName": "HO26 JORDAN SPIZIKE LOW (PS-TD) QA IPQC-ISQ manual-EN._.pptx",
+        "totalSlides": 55,
+        "totalParagraphs": 1570,
+        "totalImagesProtected": 201,
+        "imagesSentToAi": 0,
+        "sourceLanguage": "vi",
+        "targetLanguage": "en"
+      }
+    },
+    {
+      "id": "log_1796693831861_de88df84",
+      "timestamp": "2026-12-08T01:37:11.861Z",
+      "userId": "anonymous",
+      "userEmail": "anonymous@secure.local",
+      "operation": "TRANSLATION_COMPLETED",
+      "documentId": null,
+      "status": "SUCCESS",
+      "durationMs": 21352,
+      "errorCode": null,
+      "details": {
+        "provider": "Offline CAT (Google Translate Fallback)",
+        "sourceLanguage": "vi",
+        "targetLanguage": "en",
+        "sourceCharCount": 410,
+        "matchedTermsCount": 8,
+        "complianceScore": 100,
+        "qaScore": 100,
+        "terminologyVersion": "e81e0618a3e2f662",
+        "terminologyConflictCount": 0
+      }
+    },
     {
       "id": "log_1794198443465_bb2fb70e",
       "timestamp": "2026-11-09T04:27:23.465Z",

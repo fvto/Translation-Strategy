@@ -348,7 +348,7 @@ export function enforceTerminologyCompliance(
   }
 
   // Final typography, SPI normalization, Acronym protection and SOP Grammar Polish
-  const polishedText = polishSopText(currentText);
+  const polishedText = polishSopText(currentText, { sourceText });
   const finalText = repairMistranslatedAcronyms(formatUppercaseStructure(normalizeSpiTerminology(polishedText)));
 
   return {

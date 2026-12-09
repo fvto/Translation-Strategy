@@ -1,5 +1,38 @@
 [
   {
+    "sessionId": "pptx_1796702156702_8588b56a",
+    "fileName": "FA23 AIR JORDAN 1 LOW SE (MS-WS) QA IPQC manual.pptx",
+    "mode": "ipqc_bilingual",
+    "sourceLanguage": "vi",
+    "targetLanguage": "en",
+    "createdAt": "2026-12-08T04:04:40.096Z",
+    "slideCount": 187,
+    "totalPairs": 4088,
+    "harvestedCount": 3
+  },
+  {
+    "sessionId": "pptx_1796697618812_b020e01a",
+    "fileName": "HO26 JORDAN SPIZIKE LOW (PS-TD) QA IPQC-ISQ manual-EN._.pptx",
+    "mode": "ipqc_bilingual",
+    "sourceLanguage": "vi",
+    "targetLanguage": "en",
+    "createdAt": "2026-12-08T02:43:44.341Z",
+    "slideCount": 55,
+    "totalPairs": 1570,
+    "harvestedCount": 0
+  },
+  {
+    "sessionId": "pptx_1796696316841_8dd1d6ff",
+    "fileName": "HO26 JORDAN SPIZIKE LOW (PS-TD) QA IPQC-ISQ manual-EN._.pptx",
+    "mode": "ipqc_bilingual",
+    "sourceLanguage": "vi",
+    "targetLanguage": "en",
+    "createdAt": "2026-12-08T02:22:09.929Z",
+    "slideCount": 55,
+    "totalPairs": 1570,
+    "harvestedCount": 0
+  },
+  {
     "sessionId": "pptx_1794196755174_fbd68dd2",
     "fileName": "SP20 AIR JORDAN 1 LOW (GS) QA IPQC manual-EN.pptx",
     "mode": "ipqc_bilingual",
@@ -2165,38 +2198,5 @@
     "slideCount": 1,
     "totalPairs": 1,
     "harvestedCount": 0
-  },
-  {
-    "sessionId": "test_session_1792227514616",
-    "fileName": "Test_SOP_01.pptx",
-    "mode": "ipqc_bilingual",
-    "sourceLanguage": "vi",
-    "targetLanguage": "en",
-    "createdAt": "2026-10-17T08:58:34.617Z",
-    "slideCount": 1,
-    "totalPairs": 2,
-    "harvestedCount": 2
-  },
-  {
-    "sessionId": "tm_zero_img_1792226407615",
-    "fileName": "Image_Check_SOP.pptx",
-    "mode": "ipqc_bilingual",
-    "sourceLanguage": "vi",
-    "targetLanguage": "en",
-    "createdAt": "2026-10-17T08:40:07.615Z",
-    "slideCount": 1,
-    "totalPairs": 1,
-    "harvestedCount": 0
-  },
-  {
-    "sessionId": "test_session_1792226407371",
-    "fileName": "Test_SOP_01.pptx",
-    "mode": "ipqc_bilingual",
-    "sourceLanguage": "vi",
-    "targetLanguage": "en",
-    "createdAt": "2026-10-17T08:40:07.371Z",
-    "slideCount": 1,
-    "totalPairs": 2,
-    "harvestedCount": 2
   }
 ]

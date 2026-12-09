@@ -4704,6 +4704,61 @@ export const SmartAuditSlideCanvas: React.FC<SmartAuditSlideCanvasProps> = ({
               </button>
             )}
 
+            {/* Công tắc 1 chạm đổi kiểu xuất cho Slide đang xem (Phương án A) */}
+            {onSetSlideViHandling && (() => {
+              const plannedMode = report.slidePlan?.find((p) => p.slideIndex === currentSlide)?.recommendedMode;
+              const activeMode = slideViHandling?.[currentSlide] || plannedMode || "bilingual";
+              const switchMode = (nextMode: ViReferenceHandlingMode, label: string) => {
+                onSetSlideViHandling(currentSlide, nextMode);
+                setQuickActionNotice(`Slide ${currentSlide}: đã chuyển sang chế độ ${label}`);
+                if (quickActionTimerRef.current) clearTimeout(quickActionTimerRef.current);
+                quickActionTimerRef.current = setTimeout(() => setQuickActionNotice(null), 2400);
+              };
+              return (
+                <div
+                  className="inline-flex items-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-0.5 text-[10px] shrink-0 shadow-2xs"
+                  title="Chọn kiểu xuất cho slide đang xem trước khi tải file PPTX"
+                >
+                  <button
+                    type="button"
+                    onClick={() => switchMode("bilingual", "🟦 IPQC Song ngữ (1 trang: EN trên, VI gốc dưới)")}
+                    className={`px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer ${
+                      activeMode === "bilingual"
+                        ? "bg-sky-600 text-white shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-sky-700 dark:hover:text-sky-300"
+                    }`}
+                    title="IPQC Song ngữ: giữ 1 slide (EN trên, bảo toàn VI gốc ở dưới)"
+                  >
+                    IPQC
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode("duplicate", "🟧 ISQ Tách đôi (1 slide EN trên + 1 slide VI gốc dưới)")}
+                    className={`px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer ${
+                      activeMode === "duplicate"
+                        ? "bg-orange-500 text-white shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-orange-700 dark:hover:text-orange-300"
+                    }`}
+                    title="ISQ Tách đôi: tự nhân đôi 1 slide thuần EN ở trên + 1 slide VI gốc ngay dưới"
+                  >
+                    ISQ 2 trang
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => switchMode("keep", "🟩 Giữ nguyên (không dịch, không nhân đôi)")}
+                    className={`px-2 py-0.5 rounded-md font-semibold transition-all cursor-pointer ${
+                      activeMode === "keep"
+                        ? "bg-emerald-600 text-white shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-emerald-700 dark:hover:text-emerald-300"
+                    }`}
+                    title="Giữ nguyên slide này (không dịch, không nhân đôi)"
+                  >
+                    Giữ nguyên
+                  </button>
+                </div>
+              );
+            })()}
+
             {/* Dịch toàn bộ slide đang xem */}
             <button
               type="button"

@@ -9,6 +9,7 @@ import { normalizeMidSentenceCasing } from "./casing";
 
 export interface PolishOptions {
   stage?: string; // e.g. "cutting" | "nosew" | "stitching" | "assembly" | "stockfit" | "qa"
+  sourceText?: string;
 }
 
 export function polishSopText(text: string, options: PolishOptions = {}): string {
@@ -214,6 +215,25 @@ export function polishSopText(text: string, options: PolishOptions = {}): string
 
   // 4e. Strict Terminology: SPI <number> stitches/inch (Production Rule #3)
   polished = polished.replace(/\b(\d+-\d+|\d+)\s+SPI\b/gi, "SPI $1 stitches/inch");
+
+  // 4f. Factory Shorthand Literal-Mistranslation Recovery ("vùng da loại bỏ" -> "rejected leather areas", NEVER "areas to remove")
+  const normalizedSrc = options.sourceText?.normalize("NFC");
+  const hasLeatherInSource = Boolean(normalizedSrc && /(?<![\p{L}\p{N}])(?:(?:vùng|khu\s+vực|phần)\s+)?da(?:\s+(?:bị|đã\s+đánh\s+dấu))?\s+loại\s+bỏ(?![\p{L}\p{N}])|(?<![\p{L}\p{N}])(?:vùng|khu\s+vực|phần)\s+da(?![\p{L}\p{N}])/iu.test(normalizedSrc));
+  const areaLabel = hasLeatherInSource ? "rejected leather areas" : "rejected areas";
+  polished = polished.replace(/\bleather\s+areas?\s+to\s+(?:be\s+)?removed?\b/gi, "rejected leather areas");
+  polished = polished.replace(/\bcut(?:ting)?\s+(?:from|on|in|into)\s+(?:the\s+)?areas?\s+to\s+(?:be\s+)?removed?\b/gi, (m) =>
+    /^cutting/i.test(m) ? `cutting ${areaLabel}` : `cut ${areaLabel}`
+  );
+  polished = polished.replace(/\b(cut(?:ting)?|avoid(?:ing)?|us(?:e|ing))\s+(?:the\s+)?areas?\s+to\s+(?:be\s+)?removed?\b/gi, `$1 ${areaLabel}`);
+  if (normalizedSrc && /(?<![\p{L}\p{N}])(?:vùng|khu\s+vực|phần)\s+(?:da\s+)?(?:bị\s+|đã\s+đánh\s+dấu\s+)?loại\s+bỏ(?![\p{L}\p{N}])/iu.test(normalizedSrc)) {
+    polished = polished.replace(/\bareas?\s+to\s+(?:be\s+)?removed?\b/gi, areaLabel);
+  }
+  if (normalizedSrc && /(?<![\p{L}\p{N}])(?:hàng|sản\s+phẩm|đôi|chiếc)\s+(?:bị\s+)?loại\s+bỏ(?![\p{L}\p{N}])/iu.test(normalizedSrc)) {
+    polished = polished.replace(/\b(?:goods|products?|units?)\s+to\s+(?:be\s+)?removed?\b/gi, "rejected units");
+  }
+  if (normalizedSrc && /(?<![\p{L}\p{N}])(?:liệu|nguyên\s+liệu|vật\s+liệu|bộ\s+vị)\s+(?:bị\s+)?loại\s+bỏ(?![\p{L}\p{N}])/iu.test(normalizedSrc)) {
+    polished = polished.replace(/\b(?:materials?|components?|parts?)\s+to\s+(?:be\s+)?removed?\b/gi, "rejected material");
+  }
 
   // 5. Stage-Specific Polish
   const stage = options.stage?.toLowerCase();

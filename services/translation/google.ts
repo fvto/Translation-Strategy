@@ -74,40 +74,75 @@ export class GoogleTranslationProvider implements TranslationProvider {
         workingText = workingText.slice(0, m.startIndex) + prefix + placeholder + suffix + workingText.slice(m.endIndex);
       }
 
-      // 2. Call Google Translate
+      // 2. Call Google Translate with timeout + dual-endpoint resilience
+      const fetchWithTimeout = async (url: string, init: RequestInit, timeoutMs = 10_000): Promise<Response> => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), timeoutMs);
+        try {
+          return await fetch(url, { ...init, signal: controller.signal });
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      const browserHeaders = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+        "Accept": "*/*",
+      };
+
       let rawTranslated = "";
       if (this.apiKey) {
         // Official Google Cloud Translation API v2
-        const res = await fetch(`https://translation.googleapis.com/language/translate/v2?key=${this.apiKey}`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            q: workingText,
-            source: srcLang,
-            target: tgtLang,
-            format: "text",
-          }),
-        });
+        const res = await fetchWithTimeout(
+          `https://translation.googleapis.com/language/translate/v2?key=${this.apiKey}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              q: workingText,
+              source: srcLang,
+              target: tgtLang,
+              format: "text",
+            }),
+          }
+        );
         if (!res.ok) {
           throw new Error(`Google Cloud API returned status ${res.status}`);
         }
         const data = await res.json();
         rawTranslated = data.data?.translations?.[0]?.translatedText || "";
       } else {
-        // High-speed Google Client Endpoint
-        const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${srcLang}&tl=${tgtLang}&q=${encodeURIComponent(workingText)}`;
-        const res = await fetch(url, {
-          headers: {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
-            "Accept": "*/*",
-          },
-        });
-        if (!res.ok) {
-          throw new Error(`Google Translate endpoint returned status ${res.status}`);
+        // Dual free Google NMT endpoints: try gtx first (faster, higher reliability), then clients5 fallback
+        let lastErr: Error | null = null;
+        try {
+          const gtxUrl = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${srcLang}&tl=${tgtLang}&dt=t&q=${encodeURIComponent(workingText)}`;
+          const res = await fetchWithTimeout(gtxUrl, { headers: browserHeaders }, 10_000);
+          if (!res.ok) {
+            throw new Error(`Google GTX endpoint returned status ${res.status}`);
+          }
+          const json = await res.json();
+          if (Array.isArray(json) && Array.isArray(json[0])) {
+            rawTranslated = json[0]
+              .map((seg: any) => (Array.isArray(seg) && typeof seg[0] === "string" ? seg[0] : ""))
+              .join("");
+          }
+        } catch (gtxErr: any) {
+          lastErr = gtxErr instanceof Error ? gtxErr : new Error(String(gtxErr));
         }
-        const json = await res.json();
-        // Join all translated parts in case response contains multiple segments/paragraphs
-        rawTranslated = Array.isArray(json) ? json.filter(Boolean).join(" ") : String(json);
+
+        if (!rawTranslated) {
+          try {
+            const url = `https://clients5.google.com/translate_a/t?client=dict-chrome-ex&sl=${srcLang}&tl=${tgtLang}&q=${encodeURIComponent(workingText)}`;
+            const res = await fetchWithTimeout(url, { headers: browserHeaders }, 10_000);
+            if (!res.ok) {
+              throw new Error(`Google Translate endpoint returned status ${res.status}`);
+            }
+            const json = await res.json();
+            rawTranslated = Array.isArray(json) ? json.filter(Boolean).join(" ") : String(json);
+          } catch (c5Err: any) {
+            throw lastErr || (c5Err instanceof Error ? c5Err : new Error(String(c5Err)));
+          }
+        }
       }
 
       if (!rawTranslated) {
@@ -173,7 +208,8 @@ export class GoogleTranslationProvider implements TranslationProvider {
       };
     }
 
-    const concurrency = 8;
+    const concurrency = 4;
+    let offlineFallbackCount = 0;
     for (let i = 0; i < request.items.length; i += concurrency) {
       const slice = request.items.slice(i, i + concurrency);
       await Promise.all(
@@ -186,22 +222,33 @@ export class GoogleTranslationProvider implements TranslationProvider {
               approvedTerminology: request.approvedTerminology,
               context: request.context,
             });
+            if (/offline/i.test(res.provider || "") || /offline/i.test(res.modelName || "")) {
+              offlineFallbackCount++;
+            }
             results.set(item.id, res.translatedText);
           } catch (e) {
+            offlineFallbackCount++;
             results.set(item.id, item.sourceText);
           }
         })
       );
       if (i + concurrency < request.items.length) {
-        await new Promise((r) => setTimeout(r, 60));
+        await new Promise((r) => setTimeout(r, 120));
       }
     }
 
+    const allOffline = offlineFallbackCount > 0 && offlineFallbackCount >= request.items.length;
     return {
       results,
-      provider: "Google Translate + Glossary CAT",
+      provider: allOffline
+        ? "Offline CAT (Google Translate Fallback)"
+        : offlineFallbackCount > 0
+        ? "Google Translate + Partial Offline Fallback"
+        : "Google Translate + Glossary CAT",
       durationMs: Date.now() - startTime,
-      modelName: "Google Neural Machine Translation (Batch)",
+      modelName: allOffline
+        ? "Offline Fallback (Google Translate unreachable)"
+        : "Google Neural Machine Translation (Batch)",
     };
   }
 }

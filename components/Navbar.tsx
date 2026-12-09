@@ -8,9 +8,10 @@ export const WORKSPACE_TABS = [
   { id: "translate", label: "Văn bản", menuLabel: "Dịch văn bản", code: "01", note: "Dịch & đối chiếu từng câu" },
   { id: "pptx", label: "PowerPoint", menuLabel: "Dịch PowerPoint", code: "02", note: "Giữ nguyên hình thức tài liệu" },
   { id: "xlsx", label: "Excel", menuLabel: "Dịch Excel", code: "03", note: "Bảng tính & công thức" },
-  { id: "documents", label: "Tài liệu", menuLabel: "Kho tài liệu", code: "04", note: "Quản lý tài liệu làm việc" },
-  { id: "glossary", label: "Thuật ngữ", menuLabel: "Từ điển chuyên ngành", code: "05", note: "Một thuật ngữ, một tiêu chuẩn" },
-  { id: "audit", label: "Nhật ký", menuLabel: "Nhật ký thao tác", code: "06", note: "Theo dõi quá trình xử lý" },
+  { id: "compress", label: "Nén PPTX", menuLabel: "Nén PowerPoint", code: "04", note: "Thu gọn file & chọn mức tối ưu ảnh" },
+  { id: "documents", label: "Tài liệu", menuLabel: "Kho tài liệu", code: "05", note: "Quản lý tài liệu làm việc" },
+  { id: "glossary", label: "Thuật ngữ", menuLabel: "Từ điển chuyên ngành", code: "06", note: "Một thuật ngữ, một tiêu chuẩn" },
+  { id: "audit", label: "Nhật ký", menuLabel: "Nhật ký thao tác", code: "07", note: "Theo dõi quá trình xử lý" },
 ] as const;
 export type WorkspaceTab = typeof WORKSPACE_TABS[number]["id"];
 

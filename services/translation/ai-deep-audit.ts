@@ -3,6 +3,7 @@ import { SmartAuditReport, ScannedTextUnit } from "./smart-detector";
 import { GeminiCircuitBreaker } from "./gemini/circuit-breaker";
 import { GeminiRateLimiter } from "./gemini/rate-limiter";
 import { GeminiQuotaManager } from "./gemini/quota-manager";
+import { GeminiResponseParser } from "./gemini/parser";
 import { db } from "../database/db";
 import { enforceTerminologyCompliance } from "../terminology/enforcer";
 
@@ -41,7 +42,7 @@ export async function runAiDeepAudit(
   options: AiDeepAuditOptions = {}
 ): Promise<AiDeepAuditResult> {
   const key = options.apiKey || process.env.GEMINI_KEY || process.env.GEMINI_API_KEY;
-  const model = options.model || process.env.GEMINI_MODEL || "gemini-2.5-flash-lite";
+  const model = options.model || process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
   // Identify candidate units that are marked as needing attention
   const candidateUnits = report.units.filter(
@@ -151,30 +152,40 @@ Respond ONLY with a valid JSON array of verdicts for candidate items:
 ]`;
 
     try {
-      await GeminiRateLimiter.throttle(model);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`;
+      const candidateModels = model === "gemini-3.5-flash-lite"
+        ? ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"]
+        : [model, "gemini-3.5-flash-lite"];
+      let resData: any = null;
+      for (const activeModel of candidateModels) {
+        await GeminiRateLimiter.throttle(activeModel);
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${activeModel}:generateContent?key=${key}`;
 
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Connection: "close" },
-        body: JSON.stringify({
-          system_instruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: JSON.stringify(payload) }] }],
-          generationConfig: {
-            temperature: 0.1,
-            maxOutputTokens: 4096,
-            responseMimeType: "application/json",
-          },
-        }),
-      });
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Connection: "close" },
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: JSON.stringify(payload) }] }],
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 4096,
+              responseMimeType: "application/json",
+            },
+          }),
+        });
 
-      if (!res.ok) {
-        console.warn(`[AiDeepAudit] Gemini returned HTTP ${res.status}`);
-        continue;
+        if (!res.ok) {
+          console.warn(`[AiDeepAudit] Gemini (${activeModel}) returned HTTP ${res.status}`);
+          if (res.status === 429 || res.status === 404 || res.status >= 500) continue;
+          break;
+        }
+        resData = await res.json();
+        break;
       }
 
-      const resData = await res.json();
-      const rawText = resData.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+      if (!resData) continue;
+
+      const rawText = GeminiResponseParser.extractRawText(resData);
       if (!rawText) continue;
 
       let verdicts: AiAuditVerdict[] = [];

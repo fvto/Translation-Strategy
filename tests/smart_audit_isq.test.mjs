@@ -228,4 +228,74 @@ test('VI reference slide handling: "overwrite" replaces text directly on VI slid
   assert.ok(viAfter.includes('Overwritten English Text'), 'VI reference slide must have been overwritten directly');
 });
 
+test('Mixed partially-paired ISQ deck duplicates ONLY unpaired VI ISQ slides into 1 EN + 1 VI without double-duplicating existing pairs', async () => {
+  translationCache.clear();
+  const z = new JSZip();
+  const makeSlideXml = (lines) =>
+    `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:sld xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:cSld><p:spTree>${box(...lines.map(p))}</p:spTree></p:cSld></p:sld>`;
 
+  // Pair 1 (already paired EN + VI)
+  const s1En = ['ISQ STRATEGY_CTQ-CTP', '1. Check if heel stitching margin is 1.5mm', '2. Check if stitch density is SPI 9-10 stitches/inch'];
+  const s2Vi = ['ISQ STRATEGY_CTQ-CTP', '1. Kiểm tra đường may gót cách biên 1.5mm', '2. Kiểm tra mật độ mũi kim 9-10 mũi/inch'];
+  // Pair 2 (already paired EN + VI) -> triggers zonePlan.hasInterleavedPairs = true!
+  const s3En = ['ISQ STRATEGY_CTQ-CTP', '1. Check if toe cap alignment matches jig', '2. Check if upper surface has no wrinkles'];
+  const s4Vi = ['ISQ STRATEGY_CTQ-CTP', '1. Kiểm tra căn chỉnh mũi giày khớp rập', '2. Kiểm tra bề mặt mặt giày không bị nhăn'];
+  // Unpaired new Vietnamese ISQ slide (MUST be duplicated into 1 EN top + 1 VI bottom!)
+  const s5UnpairedVi = ['ISQ STRATEGY_CTQ-CTP', '1. Kiểm tra đặt SUPPORT WINGS khớp rập may', '2. Kiểm tra sau khi may không lỏng chỉ'];
+
+  const allSlides = [s1En, s2Vi, s3En, s4Vi, s5UnpairedVi];
+  const sldIds = allSlides.map((_, idx) => `<p:sldId id="${256 + idx}" r:id="rId${idx + 1}"/>`).join('');
+  const rels = allSlides.map((_, idx) => `<Relationship Id="rId${idx + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/slide" Target="slides/slide${idx + 1}.xml"/>`).join('');
+  const overrides = allSlides.map((_, idx) => `<Override PartName="/ppt/slides/slide${idx + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.slide+xml"/>`).join('');
+
+  z.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${overrides}</Types>`);
+  z.file('ppt/presentation.xml', `<?xml version="1.0" encoding="UTF-8"?><p:presentation xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:sldIdLst>${sldIds}</p:sldIdLst></p:presentation>`);
+  z.file('ppt/_rels/presentation.xml.rels', `<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${rels}</Relationships>`);
+  allSlides.forEach((lines, idx) => z.file(`ppt/slides/slide${idx + 1}.xml`, makeSlideXml(lines)));
+
+  const buf = await z.generateAsync({ type: 'nodebuffer' });
+  const customMock = {
+    name: 'mock',
+    async translate(r) {
+      if (r.sourceText.includes('SUPPORT WINGS')) return { translatedText: '1. Check if SUPPORT WINGS aligns with stitching jig', provider: 'mock', durationMs: 1 };
+      if (r.sourceText.includes('lỏng chỉ')) return { translatedText: '2. Check if there is no loose thread after stitching', provider: 'mock', durationMs: 1 };
+      return { translatedText: r.sourceText, provider: 'mock', durationMs: 1 };
+    },
+    async translateBatch(r) {
+      const m = new Map();
+      for (const it of r.items) m.set(it.id, (await this.translate({ sourceText: it.sourceText })).translatedText);
+      return { results: m, provider: 'mock', durationMs: 1 };
+    }
+  };
+
+  const result = await pptxTranslatorService.translate(buf, {
+    sourceLanguage: 'vi',
+    targetLanguage: 'en',
+    mode: 'ipqc_bilingual',
+    fileName: 'MIXED-IPQC-ISQ-manual.pptx',
+    provider: customMock,
+  });
+
+  const outZip = await JSZip.loadAsync(result.translatedBuffer);
+  const order = await orderedSlidePaths(outZip);
+  assert.equal(order.length, 6, `Expected 6 slides (2 existing pairs = 4 + 1 newly duplicated pair = 2), got ${order.length}`);
+
+  const enTopText = (await outZip.file(order[4]).async('string')).replace(/<[^>]+>/g, ' ');
+  const viBottomText = (await outZip.file(order[5]).async('string')).replace(/<[^>]+>/g, ' ');
+  assert.ok(enTopText.includes('Check if SUPPORT WINGS aligns with stitching jig'), 'Top duplicated ISQ slide must contain English translation');
+  assert.ok(!enTopText.includes('Kiểm tra đặt SUPPORT WINGS'), 'Top duplicated ISQ slide must be pure English (no Vietnamese)');
+  assert.ok(viBottomText.includes('Kiểm tra đặt SUPPORT WINGS khớp rập may'), 'Bottom duplicated ISQ slide must preserve original Vietnamese 100%');
+});
+
+
+
+
+test('Smart Audit slidePlan auto-classifies paired ISQ as keep and unpaired VI ISQ as duplicate', async () => {
+  translationCache.clear();
+  const audit = await auditPptxGaps(await deck(box(mixed1) + box(mixed5)), 'ISQ-manual.pptx', opts);
+  assert.ok(Array.isArray(audit.slidePlan) && audit.slidePlan.length === audit.totalSlides, 'slidePlan must cover every slide');
+  const s2 = audit.slidePlan.find(s => s.slideIndex === 2);
+  assert.equal(s2.recommendedMode, 'duplicate', 'Unpaired VI ISQ slide must be recommended for 1 EN + 1 VI split');
+  const s1 = audit.slidePlan.find(s => s.slideIndex === 1);
+  assert.equal(s1.recommendedMode, 'keep', 'Pure English slide must be kept');
+});

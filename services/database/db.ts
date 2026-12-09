@@ -1356,20 +1356,39 @@ export class Database {
       if (/\([^\)]+\)/.test(item.sourceTerm)) {
         let cleaned = item.sourceTerm.replace(/\([^\)]+\)/g, "").replace(/\s+/g, " ").trim();
         cleaned = cleaned.replace(/^[/\\,;:.\s]+|[/\\,;:.\s]+$/g, "").trim();
-        if (cleaned.length >= 2) {
+        const cleanedWordCount = cleaned.split(/\s+/).filter(Boolean).length;
+        const parenMatch = item.sourceTerm.match(/\(([^\)]+)\)/);
+        const rawInside = parenMatch ? parenMatch[1].trim() : "";
+        // When a reversed EN->VI entry has comma/slash disambiguation notes for a single ambiguous
+        // Vietnamese word (e.g. "tightly" -> "chặt (giữ chặt,chặt chẽ)"), stripping the note to bare
+        // "chặt" would hijack "chặt" (cutting). Only keep multi-word stripped forms or direct entries.
+        const isUnsafeAmbiguousBareWord =
+          !item.isDirect &&
+          sourceLang === "vi" &&
+          targetLang === "en" &&
+          cleanedWordCount <= 1 &&
+          (/[,;/]/.test(rawInside) || /^(?:chặt|keo|mũi|mặt|đế|chỉ|may|dán|lớp|phần|đường|bộ)$/i.test(cleaned));
+        if (cleaned.length >= 2 && !isUnsafeAmbiguousBareWord) {
           const variant = { ...baseItem, sourceTerm: cleaned };
           if (isSafeTerminologyEntry(variant)) {
             expanded.push(variant);
           }
         }
-        const parenMatch = item.sourceTerm.match(/\(([^\)]+)\)/);
         if (parenMatch && cleaned) {
-          const inside = parenMatch[1].replace(/^[/\\,;:.\s]+|[/\\,;:.\s]+$/g, "").trim();
-          if (inside.length >= 2 && inside.length < 20 && !/^\d+$/.test(inside)) {
-            const v1 = { ...baseItem, sourceTerm: `${inside} ${cleaned}`.trim() };
-            if (isSafeTerminologyEntry(v1)) expanded.push(v1);
-            const v2 = { ...baseItem, sourceTerm: `${cleaned} ${inside}`.trim() };
-            if (isSafeTerminologyEntry(v2)) expanded.push(v2);
+          if (rawInside.includes(",")) {
+            // Disambiguation list like "(giữ chặt,chặt chẽ)" -> add each multi-word synonym safely
+            for (const syn of rawInside.split(",").map((s) => s.trim()).filter((s) => s.split(/\s+/).length >= 2)) {
+              const synVariant = { ...baseItem, sourceTerm: syn };
+              if (isSafeTerminologyEntry(synVariant)) expanded.push(synVariant);
+            }
+          } else {
+            const inside = rawInside.replace(/^[/\\,;:.\s]+|[/\\,;:.\s]+$/g, "").trim();
+            if (inside.length >= 2 && inside.length < 20 && !/^\d+$/.test(inside)) {
+              const v1 = { ...baseItem, sourceTerm: `${inside} ${cleaned}`.trim() };
+              if (isSafeTerminologyEntry(v1)) expanded.push(v1);
+              const v2 = { ...baseItem, sourceTerm: `${cleaned} ${inside}`.trim() };
+              if (isSafeTerminologyEntry(v2)) expanded.push(v2);
+            }
           }
         }
       }

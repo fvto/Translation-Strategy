@@ -1,3 +1,4 @@
+import { compressPptxDownload, compressionHeaders, COMPRESSION_EXPOSE_HEADERS } from "@/services/documents/pptx-compression";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { pptxTranslatorService, PptxSlideData, PptxExtractionStats } from "@/services/documents/pptx-translator";
@@ -64,6 +65,28 @@ export async function POST(req: NextRequest) {
       } catch {}
     }
 
+    const customSourceFixesRaw = formData.get("customSourceFixes") as string | null;
+    let customSourceFixes: Record<string, string> | undefined;
+    if (customSourceFixesRaw) {
+      try {
+        const parsed = JSON.parse(customSourceFixesRaw);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const sanitized: Record<string, string> = {};
+          const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+          for (const [k, v] of Object.entries(parsed)) {
+            if (FORBIDDEN_KEYS.has(k) || typeof v !== "string") continue;
+            const cleaned = v.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").trim();
+            if (cleaned && cleaned.length <= 4000) {
+              sanitized[k] = cleaned;
+            }
+          }
+          if (Object.keys(sanitized).length > 0) {
+            customSourceFixes = sanitized;
+          }
+        }
+      } catch {}
+    }
+
     const slideRange = (formData.get("slideRange") as string | null) || undefined;
     const selectedSlideIndicesRaw = formData.get("selectedSlideIndices") as string | null;
     let selectedSlideIndices: number[] | undefined;
@@ -73,9 +96,9 @@ export async function POST(req: NextRequest) {
       } catch {}
     }
 
-    const viRefAction = ((formData.get("viRefAction") as string) || "duplicate") as "duplicate" | "overwrite" | "bilingual";
+    const viRefAction = ((formData.get("viRefAction") as string) || "duplicate") as "duplicate" | "overwrite" | "bilingual" | "keep";
     const slideViHandlingRaw = formData.get("slideViHandling") as string | null;
-    let slideViHandling: Record<number, "duplicate" | "overwrite" | "bilingual"> | undefined;
+    let slideViHandling: Record<number, "duplicate" | "overwrite" | "bilingual" | "keep"> | undefined;
     if (slideViHandlingRaw) {
       try {
         slideViHandling = JSON.parse(slideViHandlingRaw);
@@ -117,7 +140,10 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Thiếu dữ liệu auditReport hoặc file PowerPoint." }, { status: 400 });
       }
 
+      const settings = db.getSettings();
       const deepResult = await runAiDeepAudit(auditReport, {
+        apiKey: settings.geminiApiKey || process.env.GEMINI_KEY || process.env.GEMINI_API_KEY,
+        model: process.env.GEMINI_MODEL || settings.geminiModel || "gemini-3.5-flash-lite",
         sourceLang: sourceLanguage,
         targetLang: targetLanguage,
       });
@@ -181,14 +207,34 @@ export async function POST(req: NextRequest) {
           }
         }
 
+        let auditProvider = getTranslationProvider();
+        if (providerType === "antigravity_cli") {
+          auditProvider = new AntigravityCliTranslationProvider();
+        } else if (providerType === "gemini") {
+          const settings = db.getSettings();
+          const geminiKey = settings.geminiApiKey || process.env.GEMINI_KEY || process.env.GEMINI_API_KEY;
+          if (geminiKey) {
+            auditProvider = new GeminiTranslationProvider(
+              geminiKey,
+              process.env.GEMINI_MODEL || settings.geminiModel || "gemini-3.5-flash-lite"
+            );
+          } else {
+            auditProvider = new GoogleTranslationProvider();
+          }
+        } else if (providerType === "google_translate" || !auditProvider || auditProvider.name === "airgapped") {
+          auditProvider = new GoogleTranslationProvider();
+        }
+
         const translationResult = await pptxTranslatorService.translate(buffer, {
           sourceLanguage,
           targetLanguage,
+          provider: auditProvider,
           mode,
           fileName: file.name,
           translateMissingOnly: true,
           selectedUnitIds,
           customTranslations: effectiveCustomTranslations,
+          customSourceFixes,
           customFontSizes,
           viRefAction,
           slideViHandling,
@@ -203,16 +249,20 @@ export async function POST(req: NextRequest) {
         const asciiFallback = outputFileName.replace(/[^\x20-\x7E]/g, "_").replace(/"/g, '\\"');
         const utf8Encoded = encodeURIComponent(outputFileName).replace(/['()]/g, escape).replace(/\*/g, "%2A");
 
-        return new Response(translationResult.translatedBuffer as any, {
+        const compressed = await compressPptxDownload(translationResult.translatedBuffer);
+        return new Response(compressed.buffer as any, {
           headers: {
             "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+            ...compressionHeaders(compressed.stats),
+            "Cache-Control": "no-store",
             "X-Audit-Applied-Count": String(selectedUnitIds.length),
             "X-Audit-Unhandled-Count": String(postFlight.untranslatedRemaining?.length || 0),
             "X-Audit-Unhandled-Slides": JSON.stringify(unhandledSlides),
             "X-Postflight-Passed": String(postFlight.passed),
             "X-Translation-Quality-Issue-Count": String(translationResult.postFlight?.translationQuality?.issues.length || 0),
             "X-Terminology-Conflict-Count": String(translationResult.postFlight?.terminologyConsistency?.groups.length || 0),
-            "Access-Control-Expose-Headers": "X-Audit-Applied-Count, X-Audit-Unhandled-Count, X-Audit-Unhandled-Slides, X-Postflight-Passed, X-Terminology-Conflict-Count, X-Translation-Quality-Issue-Count",
+            "X-Translation-Fallback-Notice": translationResult.fallbackNotice ? encodeURIComponent(translationResult.fallbackNotice) : "",
+            "Access-Control-Expose-Headers": `X-Audit-Applied-Count, X-Audit-Unhandled-Count, X-Audit-Unhandled-Slides, X-Postflight-Passed, X-Terminology-Conflict-Count, X-Translation-Quality-Issue-Count, X-Translation-Fallback-Notice, ${COMPRESSION_EXPOSE_HEADERS}`,
             "Content-Disposition": `attachment; filename="${asciiFallback}"; filename*=UTF-8''${utf8Encoded}`,
           },
         });
@@ -311,6 +361,7 @@ export async function POST(req: NextRequest) {
               slideRange,
               selectedSlideIndices,
               customTranslations,
+              customSourceFixes,
               customFontSizes,
               viRefAction,
               slideViHandling,
@@ -392,6 +443,7 @@ export async function POST(req: NextRequest) {
               downloadUrl: `/api/documents/translate-pptx/download?id=${sessionId}`,
               auditReport: translationResult.auditReport,
               aiStudioMetrics: translationResult.aiStudioMetrics,
+              fallbackNotice: translationResult.fallbackNotice,
               postFlight: translationResult.postFlight,
             });
             controller.close();
@@ -424,6 +476,7 @@ export async function POST(req: NextRequest) {
       slideRange,
       selectedSlideIndices,
       customTranslations,
+      customSourceFixes,
       customFontSizes,
       viRefAction,
       slideViHandling,
@@ -503,6 +556,7 @@ export async function POST(req: NextRequest) {
       downloadUrl: `/api/documents/translate-pptx/download?id=${sessionId}`,
       auditReport: translationResult.auditReport,
       aiStudioMetrics: translationResult.aiStudioMetrics,
+      fallbackNotice: translationResult.fallbackNotice,
       postFlight: translationResult.postFlight,
     });
   } catch (error: any) {

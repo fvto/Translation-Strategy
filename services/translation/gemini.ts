@@ -11,6 +11,7 @@ import { buildStructuredPrompt } from "./context";
 import { internalSopInstructions } from "./internal-sop";
 import { normalizeSpiTerminology } from "./casing";
 import { enforceTerminologyCompliance } from "../terminology/enforcer";
+import { inspectVietnameseSource } from "./vi-source-inspector";
 
 import {
   GeminiError,
@@ -384,6 +385,7 @@ Key domain translation guidelines:
 - Lists & Headings: Process titles starting with '*' (e.g. *Lacing, *Buffing) mark top-level process sections; NEVER create or duplicate process headings inside numbered lists (e.g. never place *Lacing between step 2 and 3).
 - Line Break & Multi-line Preservation: If a sourceText item contains newline characters ('\\n') separating lines or numbered steps (e.g. '2. ...\\n3. ...'), you MUST strictly preserve the exact same line break structure in translatedText. Each line must remain on its own line separated by '\\n'. NEVER merge multiple numbered steps or lines into a single continuous sentence.
 - Lean Technical Phrasing: Use direct factory SOP instructions. Remove verbal filler while preserving every action, reason, purpose, defect, location, specification and acceptance condition. Do not target a percentage reduction in length.
+- Source Error Recovery & Intent-First Translation: Vietnamese shop-floor input often has typos (e.g. "phản được" -> "phải được", "chấp nhập" -> "chấp nhận"), missing commas/connectors, or passive-omitted factory shorthand. Infer the intended QA requirement using any provided "rowContext" or "sourceHint" (do NOT translate rowContext/sourceHint themselves), and translate naturally instead of word-by-word. Specifically, "vùng da loại bỏ" / "vùng loại bỏ" / "hàng loại bỏ" / "liệu loại bỏ" mean already-rejected/marked-out items ("rejected leather areas" / "rejected areas" / "rejected units" / "rejected material") — NEVER translate literally as "areas to remove" or "goods to remove". Translate "công nhân chặt" as "cutting operator".
 - Strictly preserve all dimensions (mm, cm, kg/cm2), temperature ranges (e.g. 90-110oC), fractions (e.g. 1/2 size), acronyms (PFC, SPI, QAM, CTQ, CTP, ISQ, H/F, BPM), codes, and punctuation.
 IMPORTANT: You MUST translate every item that is in ${request.sourceLanguage.toUpperCase()} into accurate, fluent, technical English. Do NOT return the source Vietnamese text.
 Return strictly a valid JSON array of objects with keys "id" and "translatedText".`;
@@ -416,10 +418,20 @@ Return strictly a valid JSON array of objects with keys "id" and "translatedText
         const controller = new AbortController();
         const timeoutId = setTimeout(() => controller.abort(), this.requestTimeoutMs);
 
-        const promptItems = itemsToProcess.map((it) => ({
-          id: it.id,
-          sourceText: it.sourceText,
-        }));
+        const promptItems = itemsToProcess.map((it) => {
+          const itemObj: Record<string, string> = {
+            id: it.id,
+            sourceText: it.sourceText,
+          };
+          if (request.sourceLanguage.toLowerCase().startsWith("vi")) {
+            const hint = it.sourceHint || inspectVietnameseSource(it.sourceText).translationHint;
+            if (hint) itemObj.sourceHint = hint;
+          }
+          if (it.neighborContext) {
+            itemObj.rowContext = it.neighborContext;
+          }
+          return itemObj;
+        });
 
         const userPrompt = `Translate the following items from ${request.sourceLanguage.toUpperCase()} to ${request.targetLanguage.toUpperCase()}.
 Every item that is in ${request.sourceLanguage.toUpperCase()} MUST be translated into natural English. Do NOT leave text in ${request.sourceLanguage.toUpperCase()}.

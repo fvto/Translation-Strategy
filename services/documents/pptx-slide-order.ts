@@ -44,6 +44,7 @@ export interface SlideProfile {
   title2?: string;
   viLong: number;
   enLong: number;
+  hasTable?: boolean;
   texts: string[];
 }
 
@@ -190,6 +191,7 @@ export async function detectDynamicSlidePairs(zip: JSZip): Promise<IsqSlidePair[
     const enLong = texts.filter((t) => !VI_DIACRITICS_REGEX.test(t) && /[a-zA-Z]{2,}/.test(t) && t.trim().length >= 25).length;
     const title1 = (texts[0] || "").trim().toLowerCase();
     const title2 = (texts[1] || "").trim().toLowerCase();
+    const hasTable = /<a:tbl\b/i.test(xml);
     profiles.push({
       path,
       slideIndex: i + 1,
@@ -205,6 +207,7 @@ export async function detectDynamicSlidePairs(zip: JSZip): Promise<IsqSlidePair[
       title2,
       viLong,
       enLong,
+      hasTable,
       texts,
     });
   }
@@ -212,18 +215,31 @@ export async function detectDynamicSlidePairs(zip: JSZip): Promise<IsqSlidePair[
   const rawCandidatePairs: { en: string; vi: string }[] = [];
   const pairedPaths = new Set<string>();
 
+  // Layer 1 (IPQC Bilingual Table Shield):
+  // In-place IPQC bilingual table slides hold both EN and VI inside the same cells;
+  // they must never be misclassified as separate EN-only / VI-only ISQ slide pairs.
+  const isInPlaceBilingualTable = (s: SlideProfile) =>
+    Boolean(s.hasTable && s.viCount >= 2 && s.enCount >= 2);
+
+  // Layer 2 (Pure-Language Symmetry for ISQ Slide Pairs):
+  // An EN slide in an ISQ pair must be genuinely English-dominant (zero long VI body sentences,
+  // allowing at most a short bilingual header tag with viRatio <= 15%), never a VI slide with EN headers.
   const isEnSlide = (s: SlideProfile) => {
+    if (isInPlaceBilingualTable(s)) return false;
     if (s.hasEnMarker && !s.hasViMarker) return true;
+    const isTrulyEnglishDominant = s.viCount === 0 || (s.viLong === 0 && s.viRatio <= 0.15);
+    if (!isTrulyEnglishDominant) return false;
     if (s.enLong >= 2 && s.enLong > s.viLong * 2) return true;
     return (s.viCount === 0 && (s.enRatio >= 0.20 || s.enCount >= 1)) ||
-      (s.enCount > s.viCount && (s.viCount <= 1 || s.viRatio < 0.25));
+      (s.enCount > s.viCount && isTrulyEnglishDominant);
   };
 
   const isViSlide = (s: SlideProfile) => {
+    if (isInPlaceBilingualTable(s)) return false;
     if (s.hasViMarker && !s.hasEnMarker) return true;
     if (s.viLong >= 2 && s.viLong > s.enLong) return true;
-    return (s.viCount >= 1 && (s.viRatio >= 0.20 || s.viCount >= s.enCount)) ||
-      (s.viCount >= 2);
+    return (s.viCount >= 1 && (s.viRatio >= 0.25 || s.viCount >= s.enCount)) ||
+      (s.viCount >= 2 && s.viRatio >= 0.20);
   };
 
   const checkDeduction = (enS: SlideProfile, viS: SlideProfile) => {
